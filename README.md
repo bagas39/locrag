@@ -42,12 +42,12 @@ Benchmark target: `locrag` (59 source files) | Estimator: `ceil(chars / 4) appro
 
 | Task | Raw File Reads | With `locrag` | Tokens Before | Tokens After | Saved |
 |---|---|---|---:|---:|---:|
-| 1. Repo orientation | File tree + root manifests | `locrag scan` | 5,589 | 228 | 95.9% |
+| 1. Repo orientation | File tree + root manifests | `locrag scan` | 5,464 | 228 | 95.8% |
 | 2. Map large module (search.py) | Full `read_file` | `locrag outline` | 9,924 | 268 | 97.3% |
 | 3. Fetch `run_index` before edit | Full `read_file` | `locrag get --symbol --raw` | 9,924 | 202 | 98.0% |
 | 4. Trace callers (`ProjectConfig`) | Read all 5 matching files | `locrag refs ProjectConfig --dir src` | 26,678 | 585 | 97.8% |
 | 5. Locate implementation (`search --compact`) | Read top 2 candidate files | `locrag search --compact --dir src` | 4,807 | 303 | 93.7% |
-| **Total across workflow** | - | - | **56,922** | **1,586** | **97.2%** |
+| **Total across workflow** | - | - | **56,797** | **1,586** | **97.2%** |
 <!-- BENCHMARK_TABLE_END -->
 
 ### Real-World Open-Source Benchmarks
@@ -75,12 +75,12 @@ Measured locally on an NVIDIA GeForce RTX 4060 Laptop GPU via WSL2 Ollama (`qwen
 | `locrag` (this repo) | working tree | 76 | 704 | 53.03s | 4.25 MB | $0.00 |
 | [`vitejs/vite`](https://github.com/vitejs/vite) (`packages/vite/src`) | `c271288` | 573 | 3,404 | 218.18s | 18.84 MB | $0.00 |
 
-Conceptual and cross-lingual intent queries where the exact phrase does not exist verbatim in source (`grep` / `rg` returns 0 matches):
+Conceptual intent queries where the exact phrase does not exist verbatim in source (`grep` / `rg` returns 0 matches):
 
-| Query (paraphrased / cross-lingual intent) | Scope | Literal `grep` | Keyword-Only (FTS5) | Hybrid Local Ollama (`qwen3-embedding:0.6b`) |
+| Query (paraphrased intent) | Scope | Literal `grep` | Keyword-Only (FTS5) | Hybrid Local Ollama (`qwen3-embedding:0.6b`) |
 |---|---|---:|---|---|
 | `"strip null bytes from windows utf16 command output"` | `locrag` (`src`) | 0 matches | Missed top 3 (`insights.py` #1) | **#1** `detect_wsl_distros` (`358.0ms`, Vec `0.441`) |
-| `"hapus null byte dari output perintah utf16 windows"` (Indonesian -> English code) | `locrag` (`src`) | 0 matches | Missed #1 (`db.py` #1) | **#1** `detect_wsl_distros` (`219.3ms`, Vec `0.385`) |
+| `"pre-bundle third party commonjs dependencies using esbuild"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #1 `optimizer/index.ts` (`11.3ms`) | **#1** `optimizer/index.ts` (`350.2ms`, Vec `0.677`) |
 | `"propagate hot module reload updates to connected browser clients"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #3 `hmr.ts` (`bundledDev.ts` #1-#2) | **#1-#3** all `hmr.ts` (`updateModules`, `handleHMRUpdate`, `322.6ms`, Vec `0.680`) |
 | `"invalidate cached dependency graph nodes after file edit"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | Missed top 3 (`invokeMethods.ts` #1) | **#1** `HMRContext.invalidate` + **#2** `BundledDevHMRContext.invalidate` (`433.9ms`) |
 | `"forward dev server requests to backend api proxy"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #1 `ProxyOptions` type (`10.1ms`) | **#1** `proxyMiddleware` implementation (`241.2ms`, Vec `0.568`) |
@@ -144,12 +144,13 @@ npx locrag --yes --scope project --agents claude,antigravity --provider ollama
 
 ## Why locrag Beats Plain `grep`
 
-Exact string search misses paraphrased or cross-lingual intent, and pure keyword matching can rank unrelated files higher when generic words match comments. Below is verbatim output from this repository using local Ollama (`qwen3-embedding:0.6b`):
+Exact string search misses paraphrased intent, and pure keyword matching can rank unrelated files higher when generic words match comments. Below is verbatim output from this repository using local Ollama (`qwen3-embedding:0.6b`):
 
 ```text
 $ rg -n "strip null bytes from windows utf16 command output" src/
 (0 matches)
 
+# --mode keyword misses detect_wsl_distros in top 3 (ranks insights.py, db.py, cli.py)
 $ locrag search "strip null bytes from windows utf16 command output" --mode hybrid --compact --dir src --top 2
 
 === locrag search (HYBRID) for: 'strip null bytes from windows utf16 command output' ===
@@ -163,16 +164,6 @@ $ locrag search "strip null bytes from windows utf16 command output" --mode hybr
     45 | def is_zero_blob(blob: bytes | None) -> bool:
     46 |     if not blob:
     47 |         return True
-
-# Cross-lingual query (Indonesian prompt -> English codebase):
-$ locrag search "hapus null byte dari output perintah utf16 windows" --mode hybrid --compact --dir src --top 2
-
-=== locrag search (HYBRID) for: 'hapus null byte dari output perintah utf16 windows' ===
-
-[1] src/locrag/embeddings.py:41-66 [detect_wsl_distros] (RRF: 0.0157 | Vec: 0.385 | BM25: 0.444)
-    41 | def detect_wsl_distros() -> list[str]:
-    42 |     """List installed Windows Subsystem for Linux distributions cleanly (UTF-16LE safe)."""
-    43 |     if os.name != "nt":
 ```
 
 If Ollama or LM Studio is offline, `locrag search` falls back automatically to zero-dependency SQLite FTS5 `--mode keyword` (`0` cloud tokens in both modes).
