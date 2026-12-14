@@ -13,7 +13,8 @@ from .config import GlobalConfig, ProjectConfig
 from .constants import DEFAULT_MAX_FILE_KB
 from .db import CodebaseDatabase
 from .embeddings import EmbeddingClient
-from .symbols import chunk_file, extract_symbols, get_compound_suffix, resolve_rule_for_file
+from .symbols import build_chunk_embed_text, chunk_file, extract_symbols, get_compound_suffix, resolve_rule_for_file
+from .vectors import pack_vector
 
 
 def collect_project_files(
@@ -122,7 +123,11 @@ def find_stale_files_fast(
         try:
             st = os.stat(abs_path)
             rec = records.get(rel_path)
-            if rec is None or abs(float(st.st_mtime) - rec[1]) >= 1e-6 or int(st.st_size) != rec[2]:
+            if rec is None:
+                if int(st.st_size) == 0:
+                    continue
+                stale.append((abs_path, rel_path))
+            elif abs(float(st.st_mtime) - rec[1]) >= 1e-6 or int(st.st_size) != rec[2]:
                 stale.append((abs_path, rel_path))
         except Exception:
             pass
@@ -202,10 +207,11 @@ def sync_index(
     if_online: bool = False,
     ollama_retries: int = 24,
     keyword_only: bool = False,
+    embed_only: bool = False,
     global_cfg: GlobalConfig | None = None,
     log_stream=None,
 ) -> tuple[CodebaseDatabase, int, list[str]]:
-    """Incrementally index repository files, symbols, FTS5 tokens, and optional local embeddings."""
+    """Incrementally sync Layer 1 (symbols + FTS5) and optionally backfill Layer 2 local embeddings."""
     log = log_stream if log_stream is not None else sys.stdout
     logs: list[str] = []
 
@@ -229,12 +235,11 @@ def sync_index(
         reindex = True
         if label == "auto" and stored_cfg_hash is not None:
             _emit("[Auto-sync] Project config or .gitignore changed; re-indexing...")
-    elif stored_embed_sig is not None and stored_embed_sig != desired_sig:
-        # Upgrading from keyword-only to vector embeddings or switching models requires re-embedding.
-        if use_vectors or stored_embed_sig != "keyword-only":
-            reindex = True
+    elif stored_embed_sig is not None and stored_embed_sig != desired_sig and use_vectors:
+        if stored_embed_sig != "keyword-only":
+            db.clear_all_embeddings()
             if label == "auto":
-                _emit(f"[Auto-sync] Embedding profile changed ({stored_embed_sig} -> {desired_sig}); re-indexing...")
+                _emit(f"[Auto-sync] Embedding profile changed ({stored_embed_sig} -> {desired_sig}); updating vectors...")
 
     if not quiet_if_clean:
         _emit(f"[*] Scanning project: {project_dir}")
@@ -269,88 +274,110 @@ def sync_index(
         except Exception as exc:
             _emit(f"[!] Failed reading {rel_path}: {exc}", err=True)
 
-    if not to_index:
-        if deleted_paths:
-            if not quiet_if_clean:
-                _emit(f"[*] Removing {len(deleted_paths)} deleted files from index...")
-            for p in deleted_paths:
-                db.delete_file(p)
-        db.set_meta("config_hash", cfg.config_hash)
-        if db.get_meta("embed_signature") is None:
-            db.set_meta("embed_signature", desired_sig)
-        if not quiet_if_clean:
-            files_cnt, chunks_cnt, sym_cnt = db.get_stats()
-            _emit(f"[OK] Index is up to date ({files_cnt} files, {chunks_cnt} chunks, {sym_cnt} symbols).")
-        return db, len(deleted_paths), logs
-
-    if label == "auto":
-        _emit(f"[Auto-sync] Updating {len(to_index)} files...")
-    elif use_vectors:
-        _emit(f"[*] Indexing {len(to_index)} files with {eff_cfg.active_endpoint_label()}...")
-    else:
-        _emit(f"[*] Indexing {len(to_index)} files (keyword + symbols only, 0 embeddings)...")
-
     t0 = time.time()
-    all_embed_texts: list[str] = []
     file_bundles = []
     empty_chunk_paths: list[str] = []
-
     for rel_path, _abs_path, file_hash, mtime, size, content_str in to_index:
         syms = extract_symbols(content_str, rel_path, custom_rules=cfg.symbol_rules)
         chunks = chunk_file(content_str, rel_path, symbols=syms, custom_rules=cfg.symbol_rules)
         if not chunks:
             empty_chunk_paths.append(rel_path)
             continue
-        start_offset = len(all_embed_texts)
-        all_embed_texts.extend(c["embed_text"] for c in chunks)
-        file_bundles.append((rel_path, file_hash, mtime, size, chunks, syms, start_offset, len(chunks)))
+        file_bundles.append((rel_path, file_hash, mtime, size, chunks, syms))
 
-    embed_dim = 0
-    if all_embed_texts and use_vectors:
-        client = EmbeddingClient(eff_cfg)
-        if if_online and client.ping(timeout=0.6) is None:
-            if not quiet_if_clean:
-                _emit("[!] Embedding provider is offline; deferred sync (--if-online).")
-            return db, 0, logs
-        try:
-            embeddings = client.embed_batch(
-                all_embed_texts,
-                batch_size=16,
-                keep_alive=not if_online,
-                ollama_retries=ollama_retries,
-                allow_wake=not if_online,
-            )
-        except RuntimeError as exc:
-            _emit(
-                f"[!] ERROR: {exc}. Aborted indexing to avoid writing zero-vectors into the database.",
-                err=True,
-            )
-            db.close()
-            raise
-        if embeddings:
-            embed_dim = len(embeddings[0])
-        for _rel_path, _fh, _mt, _sz, chunks, _syms, offset, count in file_bundles:
-            for j in range(count):
-                chunks[j]["embedding"] = embeddings[offset + j]
+    all_to_delete = deleted_paths | (set(empty_chunk_paths) & set(existing_records.keys()))
+    layer1_changed = len(file_bundles) + len(all_to_delete)
 
-    all_to_delete = deleted_paths | set(empty_chunk_paths)
-    if all_to_delete:
-        if not quiet_if_clean and deleted_paths:
-            _emit(f"[*] Removing {len(deleted_paths)} deleted files from index...")
+    if layer1_changed > 0:
+        if file_bundles:
+            if label == "auto":
+                _emit(f"[Auto-sync] Updating {len(file_bundles)} files in Layer 1 (symbols + FTS5)...")
+            else:
+                _emit(f"[*] Updating Layer 1 for {len(file_bundles)} files (symbols + FTS5)...")
         for p in all_to_delete:
             db.delete_file(p)
-
-    for idx, (rel_path, file_hash, mtime, size, chunks, syms, _offset, count) in enumerate(file_bundles, 1):
-        db.insert_file(rel_path, file_hash, mtime, size, chunks, syms)
-        if label != "auto":
-            _emit(f"  [{idx}/{len(file_bundles)}] {rel_path} ({count} chunks, {len(syms)} symbols)")
+        for idx, (rel_path, file_hash, mtime, size, chunks, syms) in enumerate(file_bundles, 1):
+            db.insert_file(rel_path, file_hash, mtime, size, chunks, syms)
+            if label != "auto":
+                _emit(f"  [{idx}/{len(file_bundles)}] {rel_path} ({len(chunks)} chunks, {len(syms)} symbols)")
 
     db.set_meta("config_hash", cfg.config_hash)
+
+    if not use_vectors:
+        if embed_only:
+            db.close()
+            raise RuntimeError("Cannot run `locrag index --embed` while provider is 'none'. Run `locrag setup` first.")
+        db.set_meta("embed_signature", "keyword-only")
+        elapsed = time.time() - t0
+        if not quiet_if_clean or layer1_changed > 0:
+            files_cnt, chunks_cnt, sym_cnt = db.get_stats()
+            if label != "auto":
+                _emit(f"\n[OK] Indexed Layer 1 in {elapsed:.2f}s ({files_cnt} files, {chunks_cnt} chunks, {sym_cnt} symbols, 0 embeddings).")
+        return db, layer1_changed, logs
+
+    # Layer 2: lazy vector backfill for chunks missing embeddings.
+    missing = db.get_chunks_missing_embeddings()
+    if not missing:
+        db.set_meta("embed_signature", desired_sig)
+        if not quiet_if_clean:
+            files_cnt, chunks_cnt, sym_cnt = db.get_stats()
+            _emit(f"[OK] Index is up to date ({files_cnt} files, {chunks_cnt} chunks, {sym_cnt} symbols).")
+        return db, layer1_changed, logs
+
+    client = EmbeddingClient(eff_cfg)
+    if if_online:
+        if client.ping(timeout=0.5) is None:
+            if db.get_meta("embed_signature") is None:
+                db.set_meta("embed_signature", "keyword-only")
+            if not quiet_if_clean:
+                _emit(f"[i] Layer 1 synced; {len(missing)} chunks pending embeddings (provider offline).")
+            return db, layer1_changed, logs
+    elif not client.ensure_running(keep_alive=True, retries=ollama_retries, allow_wake=True):
+        if embed_only:
+            db.close()
+            raise RuntimeError(f"Embedding provider offline ({eff_cfg.active_endpoint_label()}).")
+        if db.get_meta("embed_signature") is None:
+            db.set_meta("embed_signature", "keyword-only")
+        if label != "auto" or not quiet_if_clean:
+            _emit(
+                f"[!] Embedding provider offline; Layer 1 (symbols + FTS5) saved. "
+                f"{len(missing)} chunks pending embeddings (run `locrag index --embed` when ready)."
+            )
+        return db, layer1_changed, logs
+
+    if label != "auto":
+        _emit(f"[*] Embedding {len(missing)} chunks with {eff_cfg.active_endpoint_label()}...")
+    embed_texts = [build_chunk_embed_text(c["file_path"], c["symbol"], c["content"]) for c in missing]
+    try:
+        embeddings = client.embed_batch(
+            embed_texts,
+            batch_size=16,
+            keep_alive=not if_online,
+            ollama_retries=ollama_retries,
+            allow_wake=not if_online,
+        )
+    except RuntimeError as exc:
+        if embed_only:
+            db.close()
+            raise
+        if db.get_meta("embed_signature") is None:
+            db.set_meta("embed_signature", "keyword-only")
+        if label != "auto" or not quiet_if_clean:
+            _emit(
+                f"[!] {exc}; Layer 1 (symbols + FTS5) saved. "
+                f"{len(missing)} chunks pending embeddings (run `locrag index --embed` when ready)."
+            )
+        return db, layer1_changed, logs
+
+    updates = [(item["id"], pack_vector(vec)) for item, vec in zip(missing, embeddings)]
+    db.update_chunk_embeddings(updates)
+    db.set_meta("config_hash", cfg.config_hash)
     db.set_meta("embed_signature", desired_sig)
-    if embed_dim > 0:
-        db.set_meta("embed_dim", str(embed_dim))
+    if embeddings:
+        db.set_meta("embed_dim", str(len(embeddings[0])))
+
     elapsed = time.time() - t0
     if label != "auto":
         files_cnt, chunks_cnt, sym_cnt = db.get_stats()
         _emit(f"\n[OK] Indexed in {elapsed:.2f}s ({files_cnt} files, {chunks_cnt} chunks, {sym_cnt} symbols).")
-    return db, len(file_bundles) + len(all_to_delete), logs
+    return db, layer1_changed + len(updates), logs

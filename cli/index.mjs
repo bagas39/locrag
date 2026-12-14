@@ -15,6 +15,7 @@ import {
   detectPython,
   getAgentCatalog,
   getHomeDir,
+  pickBestOllamaEmbedModel,
   probeProviders,
 } from "./lib/detect.mjs";
 import {
@@ -31,6 +32,11 @@ const PYTHON_SUBCOMMANDS = new Set([
   "scan",
   "index",
   "search",
+  "context",
+  "dupes",
+  "similar",
+  "map",
+  "find",
   "outline",
   "get",
   "refs",
@@ -70,14 +76,19 @@ Usage:
   npx locrag <command> [args...]         Run any locrag CLI command directly
 
 Instant Commands (no separate Python install needed):
-  npx locrag bench [--path DIR]          Measure raw reads vs locrag token savings on your repo
-  npx locrag scan [--path DIR]           Profile folders, languages, and ignore rules
-  npx locrag outline <file>              List classes, functions, and line ranges
-  npx locrag get <file> --symbol <name>  Fetch exact function or line range
-  npx locrag refs <symbol>               Trace cross-file symbol callers
-  npx locrag search "<query>"            Hybrid local RAG or zero-Ollama keyword search
-  npx locrag stats                       Show local cumulative token-savings summary
-  npx locrag status | index | setup      Manage local index and embedding provider
+  npx locrag bench [--path DIR]            Measure raw reads vs locrag token savings on your repo
+  npx locrag scan [--path DIR]             Profile folders, languages, and ignore rules
+  npx locrag context "<task>"              1-shot pack: top semantic matches, outlines, and callers
+  npx locrag dupes [--threshold 0.85]      Find near-duplicate logic across stored vectors ($0.00)
+  npx locrag similar <file.py:symbol>      Find code blocks closest to a target symbol ($0.00)
+  npx locrag map [--dir DIR]               1-screen repository symbol map (0-Ollama)
+  npx locrag find <symbol>                 Locate global symbol definitions (0-Ollama)
+  npx locrag outline <file>                List classes, functions, and line ranges
+  npx locrag get <file> --symbols a,b      Fetch one or multiple symbols or a line range
+  npx locrag refs <symbol>                 Trace cross-file symbol callers
+  npx locrag search "<query>"              Hybrid local RAG or zero-Ollama keyword search
+  npx locrag stats                         Show local cumulative token-savings summary
+  npx locrag status | index | setup        Manage local 2-layer index and embedding provider
 
 Installer Options:
   --scope <project|global>        Install into current project or user home
@@ -220,13 +231,14 @@ async function runInteractive(opts, homeDir, catalog, probe) {
       enableHooks = hAns === "y" || hAns === "yes";
     }
 
+    const detectedEmbed = pickBestOllamaEmbedModel(probe.ollamaModels);
     return {
       scope,
       selectedAgents,
       providerConfig: {
         provider,
         wslDistro,
-        embedModel: provider === "openai-compat" ? undefined : embedModel || undefined,
+        embedModel: provider === "openai-compat" ? undefined : embedModel || detectedEmbed,
         openaiEmbedModel: provider === "openai-compat" ? embedModel || undefined : undefined,
       },
       enableHooks: Boolean(enableHooks),
@@ -298,13 +310,14 @@ async function main() {
     const selectedAgents = resolveAgentsByFlag(opts.agents, catalog, detected);
     const defaultProvider = probe.ollamaOnline ? "ollama" : probe.openaiCompatOnline ? "openai-compat" : "none";
     const provider = opts.provider || defaultProvider;
+    const detectedEmbed = pickBestOllamaEmbedModel(probe.ollamaModels);
     plan = {
       scope,
       selectedAgents,
       providerConfig: {
         provider,
         wslDistro: opts.wslDistro || (provider === "ollama-wsl" ? probe.wslDistros[0] || "" : ""),
-        embedModel: provider === "openai-compat" ? undefined : opts.embedModel || undefined,
+        embedModel: provider === "openai-compat" ? undefined : opts.embedModel || detectedEmbed,
         openaiEmbedModel: provider === "openai-compat" ? opts.embedModel || undefined : undefined,
       },
       enableHooks: Boolean(opts.hooks),

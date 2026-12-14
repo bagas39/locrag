@@ -9,6 +9,8 @@ import sqlite3
 from .constants import SCHEMA_VERSION
 from .vectors import is_zero_blob, pack_vector
 
+_VECTOR_FILTER = "embedding IS NOT NULL AND length(embedding) > 0"
+
 
 def tokenize_query(query: str) -> list[str]:
     tokens = [t for t in re.findall(r"[A-Za-z0-9_]+", query) if len(t) > 1]
@@ -255,6 +257,95 @@ class CodebaseDatabase:
                         sym["depth"],
                     ),
                 )
+
+    def get_chunks_missing_embeddings(self) -> list[dict]:
+        """Return chunks whose embeddings have not been computed yet."""
+        cur = self.conn.cursor()
+        cur.execute(
+            "SELECT id, file_path, symbol, content FROM chunks "
+            "WHERE embedding IS NULL OR length(embedding) = 0 ORDER BY id"
+        )
+        return [
+            {
+                "id": r["id"],
+                "file_path": r["file_path"],
+                "symbol": r["symbol"] or "",
+                "content": r["content"],
+            }
+            for r in cur.fetchall()
+        ]
+
+    def update_chunk_embeddings(self, updates: list[tuple[int, bytes]]):
+        """Persist computed embedding blobs for existing chunks in one transaction."""
+        if not updates:
+            return
+        with self.conn:
+            self.conn.executemany(
+                "UPDATE chunks SET embedding = ? WHERE id = ?",
+                [(blob, cid) for cid, blob in updates],
+            )
+
+    def clear_all_embeddings(self):
+        """Reset all stored chunk embeddings so Layer 2 can re-embed with a new model."""
+        with self.conn:
+            self.conn.execute("UPDATE chunks SET embedding = X''")
+
+    def _build_symbol_where(
+        self,
+        sub_dir: str | None = None,
+        exts: set[str] | None = None,
+    ) -> tuple[list[str], list[str]]:
+        where_clauses: list[str] = []
+        params: list[str] = []
+        if sub_dir:
+            ns = sub_dir.replace("\\", "/").strip("/").lower()
+            if ns:
+                where_clauses.append("(lower(file_path) = ? OR lower(file_path) LIKE ?)")
+                params.extend([ns, ns + "/%"])
+        if exts:
+            sorted_exts = sorted(exts)
+            ext_parts = " OR ".join("lower(file_path) LIKE ?" for _ in sorted_exts)
+            where_clauses.append(f"({ext_parts})")
+            params.extend("%" + e.lower() for e in sorted_exts)
+        return where_clauses, params
+
+    def query_symbols(
+        self,
+        name: str | None = None,
+        kind: str | None = None,
+        sub_dir: str | None = None,
+        exts: set[str] | None = None,
+        limit: int = 50,
+    ) -> list[dict]:
+        """Query extracted symbols stored in SQLite."""
+        where_clauses, params = self._build_symbol_where(sub_dir=sub_dir, exts=exts)
+        if kind:
+            where_clauses.append("lower(kind) = ?")
+            params.append(kind.lower())
+        if name:
+            where_clauses.append("(lower(name) LIKE ? OR lower(qualified_name) LIKE ?)")
+            pat = f"%{name.lower()}%"
+            params.extend([pat, pat])
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        sql = (
+            "SELECT file_path, kind, name, qualified_name, signature, start_line, end_line, depth "
+            f"FROM symbols {where_sql} ORDER BY file_path, start_line, depth"
+        )
+        if limit and limit > 0:
+            sql += " LIMIT ?"
+            params.append(limit)
+        cur = self.conn.cursor()
+        cur.execute(sql, params)
+        return [dict(r) for r in cur.fetchall()]
+
+    def get_all_symbols(
+        self,
+        sub_dir: str | None = None,
+        exts: set[str] | None = None,
+    ) -> list[dict]:
+        """Return all extracted symbols matching optional directory/extension filters."""
+        return self.query_symbols(sub_dir=sub_dir, exts=exts, limit=0)
 
     def get_stats(self) -> tuple[int, int, int]:
         cur = self.conn.cursor()

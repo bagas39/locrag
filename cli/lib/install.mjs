@@ -190,7 +190,7 @@ export function writeGlobalProviderConfig(homeDir, providerConfig, dryRun = fals
     provider: providerConfig.provider || existing.provider || "ollama",
     ollama_url: providerConfig.ollamaUrl || existing.ollama_url || "http://127.0.0.1:11434",
     wsl_distro: providerConfig.wslDistro ?? existing.wsl_distro ?? "",
-    embed_model: providerConfig.embedModel || existing.embed_model || "nomic-embed-text",
+    embed_model: providerConfig.embedModel || existing.embed_model || "qwen3-embedding:0.6b",
     llm_model: existing.llm_model || "",
     openai_base_url: providerConfig.openaiBaseUrl || existing.openai_base_url || "http://127.0.0.1:1234/v1",
     openai_api_key_env: existing.openai_api_key_env || "OPENAI_API_KEY",

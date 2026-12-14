@@ -10,6 +10,7 @@ from . import __version__
 from .benchmark import format_markdown as format_bench_markdown, run_benchmark
 from .constants import VALID_PROVIDERS
 from .hooks import main as hooks_main
+from .insights import run_context, run_dupes, run_find, run_map, run_similar
 from .mcp_server import main as mcp_main
 from .search import (
     LocRagError,
@@ -50,8 +51,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_index = subparsers.add_parser("index", help="Build or incrementally update the local SQLite index")
     p_index.add_argument("--path", default=".", help="Project directory (default: current directory)")
     p_index.add_argument("--reindex", action="store_true", help="Force full re-index of all files")
-    p_index.add_argument("--if-online", action="store_true", help="Skip silently if embedding provider is offline")
-    p_index.add_argument("--keyword-only", action="store_true", help="Index symbols and FTS5 tokens with 0 embeddings")
+    p_index.add_argument("--if-online", action="store_true", help="Backfill embeddings only if provider is already online")
+    p_index.add_argument("--keyword-only", action="store_true", help="Index Layer 1 symbols and FTS5 tokens with 0 embeddings")
+    p_index.add_argument("--embed", action="store_true", help="Require provider and backfill missing Layer 2 embeddings")
 
     p_search = subparsers.add_parser("search", help="Search codebase via hybrid RRF or zero-Ollama keyword mode")
     p_search.add_argument("query", help="Search query text")
@@ -72,9 +74,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_outline.add_argument("--ext", default=None, help="Extension filter (e.g. .py,.kt)")
     p_outline.add_argument("--props", action="store_true", help="Include class/module properties and constants")
 
-    p_get = subparsers.add_parser("get", help="Fetch exact symbol, line range, or word-match context from disk")
+    p_get = subparsers.add_parser("get", help="Fetch exact symbol(s), line range, or word-match context from disk")
     p_get.add_argument("target", help="File name or path (supports shorthand File.py:start-end)")
     p_get.add_argument("--symbol", default=None, help="Function, class, section, or text fallback to fetch")
+    p_get.add_argument("--symbols", default=None, help="Comma-separated symbol names to batch-fetch from target file")
     p_get.add_argument("--lines", default=None, help="Line range START-END or LINE (e.g. 120-165)")
     p_get.add_argument("--raw", action="store_true", help="Print verbatim code without line numbers")
     p_get.add_argument("--context", type=int, default=0, help="Extra context lines before and after")
@@ -121,6 +124,44 @@ def build_parser() -> argparse.ArgumentParser:
     p_bench = subparsers.add_parser("bench", help="Measure raw file reads vs locrag token footprint in a repository")
     p_bench.add_argument("--path", default=".", help="Project directory to benchmark (default: current directory)")
 
+    p_context = subparsers.add_parser("context", help="1-shot context pack: semantic hits, file outlines, and callers")
+    p_context.add_argument("task", help="Natural-language bug report, feature goal, or investigation query")
+    p_context.add_argument("--path", default=".", help="Project directory (default: current directory)")
+    p_context.add_argument("--top", type=int, default=5, help="Maximum search hits (default: 5)")
+    p_context.add_argument("--mode", choices=["hybrid", "vector", "keyword"], default="hybrid", help="Retrieval mode")
+    p_context.add_argument("--ext", default=None, help="Comma-separated extension filter")
+    p_context.add_argument("--dir", default=None, help="Subdirectory prefix filter")
+    p_context.add_argument("--max-refs", type=int, default=8, help="Maximum cross-file caller lines (default: 8)")
+
+    p_dupes = subparsers.add_parser("dupes", help="Find near-duplicate code blocks via stored chunk vectors (0 extra Ollama calls)")
+    p_dupes.add_argument("--path", default=".", help="Project directory (default: current directory)")
+    p_dupes.add_argument("--threshold", type=float, default=0.85, help="Minimum cosine similarity (default: 0.85)")
+    p_dupes.add_argument("--top", type=int, default=15, help="Maximum duplicate pairs to print (default: 15)")
+    p_dupes.add_argument("--ext", default=None, help="Comma-separated extension filter")
+    p_dupes.add_argument("--dir", default=None, help="Subdirectory prefix filter")
+    p_dupes.add_argument("--same-file", action="store_true", help="Include non-overlapping pairs inside the same file")
+
+    p_similar = subparsers.add_parser("similar", help="Find code blocks semantically similar to a target symbol or slice")
+    p_similar.add_argument("target", help="Target symbol or slice (file.py:symbol, file.py:start-end, or symbol)")
+    p_similar.add_argument("--path", default=".", help="Project directory (default: current directory)")
+    p_similar.add_argument("--top", type=int, default=5, help="Maximum similar blocks to print (default: 5)")
+    p_similar.add_argument("--ext", default=None, help="Comma-separated extension filter")
+    p_similar.add_argument("--dir", default=None, help="Subdirectory prefix filter")
+
+    p_map = subparsers.add_parser("map", help="Render a compact 1-screen repository symbol map (0-Ollama)")
+    p_map.add_argument("--path", default=".", help="Project directory (default: current directory)")
+    p_map.add_argument("--dir", default=None, help="Subdirectory prefix filter")
+    p_map.add_argument("--ext", default=None, help="Comma-separated extension filter")
+    p_map.add_argument("--max-files", type=int, default=40, help="Maximum files to show (default: 40)")
+
+    p_find = subparsers.add_parser("find", help="Locate global symbol definitions from SQLite or disk (0-Ollama)")
+    p_find.add_argument("symbol", help="Symbol name or substring")
+    p_find.add_argument("--path", default=".", help="Project directory (default: current directory)")
+    p_find.add_argument("--kind", default=None, help="Optional symbol kind filter (e.g. class, fun, method)")
+    p_find.add_argument("--dir", default=None, help="Subdirectory prefix filter")
+    p_find.add_argument("--ext", default=None, help="Comma-separated extension filter")
+    p_find.add_argument("--limit", type=int, default=30, help="Maximum matches to return (default: 30)")
+
     p_hook = subparsers.add_parser("hook", help="Run lifecycle hook handler (pre-read, post-write, sync-worker)")
     p_hook.add_argument("mode", choices=["pre-read", "post-write", "sync-worker"])
     p_hook.add_argument("extra", nargs="*", help=argparse.SUPPRESS)
@@ -146,6 +187,7 @@ def main(argv: list[str] | None = None):
                 reindex=args.reindex,
                 if_online=args.if_online,
                 keyword_only=args.keyword_only,
+                embed=args.embed,
                 stream=sys.stdout,
             )
         elif args.subcommand == "search":
@@ -166,10 +208,12 @@ def main(argv: list[str] | None = None):
         elif args.subcommand == "outline":
             print(run_outline(args.path, target=args.target, ext_arg=args.ext, include_props=args.props)["text"])
         elif args.subcommand == "get":
+            batch_syms = [s.strip() for s in args.symbols.split(",")] if args.symbols else None
             res = run_get(
                 args.path,
                 args.target,
                 symbol=args.symbol,
+                symbols=batch_syms,
                 lines_arg=args.lines,
                 raw=args.raw,
                 context=args.context,
@@ -221,6 +265,59 @@ def main(argv: list[str] | None = None):
         elif args.subcommand == "bench":
             report = run_benchmark(Path(args.path))
             print(format_bench_markdown(report))
+        elif args.subcommand == "context":
+            print(
+                run_context(
+                    args.path,
+                    args.task,
+                    top_k=args.top,
+                    ext_arg=args.ext,
+                    sub_dir=args.dir,
+                    mode=args.mode,
+                    max_refs=args.max_refs,
+                )["text"]
+            )
+        elif args.subcommand == "dupes":
+            print(
+                run_dupes(
+                    args.path,
+                    threshold=args.threshold,
+                    top_k=args.top,
+                    ext_arg=args.ext,
+                    sub_dir=args.dir,
+                    include_same_file=args.same_file,
+                )["text"]
+            )
+        elif args.subcommand == "similar":
+            print(
+                run_similar(
+                    args.path,
+                    args.target,
+                    top_k=args.top,
+                    ext_arg=args.ext,
+                    sub_dir=args.dir,
+                )["text"]
+            )
+        elif args.subcommand == "map":
+            print(
+                run_map(
+                    args.path,
+                    sub_dir=args.dir,
+                    ext_arg=args.ext,
+                    max_files=args.max_files,
+                )["text"]
+            )
+        elif args.subcommand == "find":
+            print(
+                run_find(
+                    args.path,
+                    args.symbol,
+                    kind=args.kind,
+                    sub_dir=args.dir,
+                    ext_arg=args.ext,
+                    limit=args.limit,
+                )["text"]
+            )
         elif args.subcommand == "hook":
             hooks_main([args.mode, *args.extra])
     except (LocRagError, RuntimeError) as exc:

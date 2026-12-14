@@ -21,6 +21,7 @@ from .constants import (
     DEFAULT_OPENAI_BASE_URL,
     DEFAULT_OPENAI_EMBED_MODEL,
     DEFAULT_OPENAI_KEY_ENV,
+    EMBED_FORMAT_VERSION,
     VALID_PROVIDERS,
 )
 from .symbols import get_compound_suffix
@@ -142,7 +143,9 @@ class GlobalConfig:
         return self.embed_model
 
     def embed_signature(self) -> str:
-        return f"{self.provider}:{self.active_embed_model()}"
+        if self.provider == "none":
+            return "none"
+        return f"{self.provider}:{self.active_embed_model()}:{EMBED_FORMAT_VERSION}"
 
     def active_endpoint_label(self) -> str:
         if self.provider == "none":

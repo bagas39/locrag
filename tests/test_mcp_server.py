@@ -49,7 +49,7 @@ class TestMcpServer(unittest.TestCase):
                     "arguments": {
                         "path": str(REPO_ROOT),
                         "target": "src/locrag/vectors.py",
-                        "symbol": "has_numpy",
+                        "symbols": ["has_numpy", "pack_vector"],
                         "raw": True,
                     },
                 },
@@ -83,6 +83,24 @@ class TestMcpServer(unittest.TestCase):
                 "method": "tools/call",
                 "params": {"name": "locrag_status", "arguments": {"path": str(REPO_ROOT)}},
             },
+            {
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {"name": "locrag_map", "arguments": {"path": str(REPO_ROOT), "dir": "src/locrag"}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "tools/call",
+                "params": {"name": "locrag_find", "arguments": {"path": str(REPO_ROOT), "symbol": "has_numpy", "dir": "src/locrag"}},
+            },
+            {
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {"name": "locrag_context", "arguments": {"path": str(REPO_ROOT), "task": "cosine_similarities", "mode": "keyword", "dir": "src/locrag"}},
+            },
         ]
         stdin_payload = "\n".join(json.dumps(r) for r in requests) + "\n"
         proc = subprocess.run(
@@ -99,13 +117,20 @@ class TestMcpServer(unittest.TestCase):
         by_id = {r["id"]: r for r in responses}
         self.assertEqual(by_id[1]["result"]["serverInfo"]["name"], "locrag")
         tool_names = [t["name"] for t in by_id[2]["result"]["tools"]]
+        self.assertEqual(len(tool_names), 12)
         self.assertIn("locrag_scan", tool_names)
         self.assertIn("locrag_get", tool_names)
-        for req_id in range(3, 9):
+        self.assertIn("locrag_context", tool_names)
+        self.assertIn("locrag_dupes", tool_names)
+        self.assertIn("locrag_map", tool_names)
+        self.assertIn("locrag_find", tool_names)
+        for req_id in range(3, 12):
             res = by_id[req_id]["result"]
             self.assertFalse(res["isError"], res)
             self.assertTrue(len(res["content"][0]["text"]) > 0)
         self.assertIn("def has_numpy()", by_id[5]["result"]["content"][0]["text"])
+        self.assertIn("def pack_vector(", by_id[5]["result"]["content"][0]["text"])
+        self.assertIn("vectors.py", by_id[10]["result"]["content"][0]["text"])
 
     def test_python_mcp_module(self):
         self._exercise_server(

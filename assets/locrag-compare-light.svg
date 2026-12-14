@@ -4,52 +4,52 @@
 
   <rect x="44" y="42" width="540" height="276" rx="8" fill="#FFFFFF" stroke="#D6D3C9" stroke-width="1.5" />
   <text x="68" y="76" fill="#4B5563" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="0.5">WITHOUT LOCRAG (RAW READS)</text>
-  <text x="68" y="114" fill="#DC2626" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">48,395 tokens</text>
+  <text x="68" y="114" fill="#DC2626" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">56,922 tokens</text>
 
   <text x="68" y="152" fill="#1F2937" font-family="ui-monospace, monospace" font-size="13">1. Repo scan</text>
-  <rect x="198" y="141" width="75" height="12" rx="3" fill="#DC2626" opacity="0.75" />
-  <text x="281" y="152" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">4,802</text>
+  <rect x="198" y="141" width="67" height="12" rx="3" fill="#DC2626" opacity="0.75" />
+  <text x="273" y="152" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">5,589</text>
 
   <text x="68" y="184" fill="#1F2937" font-family="ui-monospace, monospace" font-size="13">2. Map module</text>
-  <rect x="198" y="173" width="151" height="12" rx="3" fill="#DC2626" opacity="0.8" />
-  <text x="357" y="184" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">9,641</text>
+  <rect x="198" y="173" width="119" height="12" rx="3" fill="#DC2626" opacity="0.8" />
+  <text x="325" y="184" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">9,924</text>
 
   <text x="68" y="216" fill="#1F2937" font-family="ui-monospace, monospace" font-size="13">3. Fetch fn</text>
-  <rect x="198" y="205" width="151" height="12" rx="3" fill="#DC2626" opacity="0.8" />
-  <text x="357" y="216" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">9,641</text>
+  <rect x="198" y="205" width="119" height="12" rx="3" fill="#DC2626" opacity="0.8" />
+  <text x="325" y="216" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">9,924</text>
 
   <text x="68" y="248" fill="#1F2937" font-family="ui-monospace, monospace" font-size="13">4. Trace refs</text>
   <rect x="198" y="237" width="320" height="12" rx="3" fill="#DC2626" opacity="0.9" />
-  <text x="526" y="248" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">20,556</text>
+  <text x="526" y="248" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">26,678</text>
 
   <text x="68" y="280" fill="#1F2937" font-family="ui-monospace, monospace" font-size="13">5. Locate code</text>
-  <rect x="198" y="269" width="59" height="12" rx="3" fill="#DC2626" opacity="0.75" />
-  <text x="265" y="280" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">3,755</text>
+  <rect x="198" y="269" width="58" height="12" rx="3" fill="#DC2626" opacity="0.75" />
+  <text x="264" y="280" fill="#4B5563" font-family="ui-monospace, monospace" font-size="12">4,807</text>
 
   <rect x="616" y="42" width="540" height="276" rx="8" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.5" />
   <text x="640" y="76" fill="#0F766E" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="0.5">WITH LOCRAG</text>
   <rect x="1008" y="56" width="124" height="28" rx="4" fill="#CCFBF1" stroke="#0F766E" stroke-width="1" />
-  <text x="1070" y="75" text-anchor="middle" fill="#0F766E" font-family="ui-monospace, monospace" font-size="13" font-weight="700">96.7% SAVED</text>
-  <text x="640" y="114" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">1,605 tokens</text>
+  <text x="1070" y="75" text-anchor="middle" fill="#0F766E" font-family="ui-monospace, monospace" font-size="13" font-weight="700">97.2% SAVED</text>
+  <text x="640" y="114" fill="#0F766E" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">1,586 tokens</text>
   <text x="920" y="112" fill="#B45309" font-family="ui-monospace, monospace" font-size="14" font-weight="600">$0.00 cloud</text>
 
   <text x="640" y="152" fill="#111827" font-family="ui-monospace, monospace" font-size="13">1. locrag scan</text>
   <rect x="786" y="141" width="6" height="12" rx="2" fill="#0F766E" />
-  <text x="800" y="152" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">228 (95.3% saved)</text>
+  <text x="800" y="152" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">228 (95.9% saved)</text>
 
   <text x="640" y="184" fill="#111827" font-family="ui-monospace, monospace" font-size="13">2. locrag outline</text>
   <rect x="786" y="173" width="7" height="12" rx="2" fill="#0F766E" />
-  <text x="801" y="184" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">268 (97.2% saved)</text>
+  <text x="801" y="184" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">268 (97.3% saved)</text>
 
   <text x="640" y="216" fill="#111827" font-family="ui-monospace, monospace" font-size="13">3. locrag get</text>
-  <rect x="786" y="205" width="9" height="12" rx="2" fill="#0F766E" />
-  <text x="803" y="216" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">407 (95.8% saved)</text>
+  <rect x="786" y="205" width="6" height="12" rx="2" fill="#0F766E" />
+  <text x="800" y="216" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">202 (98.0% saved)</text>
 
   <text x="640" y="248" fill="#111827" font-family="ui-monospace, monospace" font-size="13">4. locrag refs</text>
-  <rect x="786" y="237" width="8" height="12" rx="2" fill="#0F766E" />
-  <text x="802" y="248" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">413 (98.0% saved)</text>
+  <rect x="786" y="237" width="9" height="12" rx="2" fill="#0F766E" />
+  <text x="803" y="248" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">585 (97.8% saved)</text>
 
   <text x="640" y="280" fill="#111827" font-family="ui-monospace, monospace" font-size="13">5. locrag search</text>
   <rect x="786" y="269" width="7" height="12" rx="2" fill="#0F766E" />
-  <text x="801" y="280" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">289 (92.3% saved)</text>
+  <text x="801" y="280" fill="#115E59" font-family="ui-monospace, monospace" font-size="12">303 (93.7% saved)</text>
 </svg>

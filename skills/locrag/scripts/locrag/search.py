@@ -114,6 +114,7 @@ def run_index(
     reindex: bool = False,
     if_online: bool = False,
     keyword_only: bool = False,
+    embed: bool = False,
     stream=None,
 ) -> dict:
     validate_project_dir(project_dir)
@@ -126,6 +127,7 @@ def run_index(
         label="index",
         if_online=if_online,
         keyword_only=keyword_only,
+        embed_only=embed,
         log_stream=stream,
     )
     try:
@@ -373,6 +375,7 @@ def run_search(
     raw: bool = False,
     max_lines: int = 35,
     no_sync: bool = False,
+    record_stats: bool = True,
 ) -> dict:
     validate_project_dir(project_dir)
     project_dir = os.path.abspath(project_dir)
@@ -389,7 +392,8 @@ def run_search(
         text = format_search_results(
             ranked, query, "KEYWORD", compact=compact, full=full, raw=raw, max_lines=max_lines, notes=notes
         )
-        _record_search_stats(project_dir, ranked, text, eff_cfg.provider)
+        if record_stats:
+            _record_search_stats(project_dir, ranked, text, eff_cfg.provider)
         return {"results": ranked, "mode": "keyword", "text": text}
 
     db: CodebaseDatabase | None = None
@@ -433,7 +437,8 @@ def run_search(
             text = format_search_results(
                 ranked, query, "KEYWORD", compact=compact, full=full, raw=raw, max_lines=max_lines, notes=notes
             )
-            _record_search_stats(project_dir, ranked, text, "none")
+            if record_stats:
+                _record_search_stats(project_dir, ranked, text, "none")
             return {"results": ranked, "mode": "keyword", "text": text}
 
         meta, blobs = db.load_all_chunks(include_embeddings=True)
@@ -461,12 +466,13 @@ def run_search(
             text = format_search_results(
                 ranked, query, "KEYWORD", compact=compact, full=full, raw=raw, max_lines=max_lines, notes=notes
             )
-            _record_search_stats(project_dir, ranked, text, "none")
+            if record_stats:
+                _record_search_stats(project_dir, ranked, text, "none")
             return {"results": ranked, "mode": "keyword", "text": text}
 
         client = EmbeddingClient(eff_cfg)
         try:
-            query_vec = client.embed_one(query, keep_alive=False, ollama_retries=20)
+            query_vec = client.embed_one(query, keep_alive=False, ollama_retries=20, is_query=True)
         except RuntimeError as exc:
             db.close()
             db = None
@@ -477,7 +483,8 @@ def run_search(
             text = format_search_results(
                 ranked, query, "KEYWORD", compact=compact, full=full, raw=raw, max_lines=max_lines, notes=notes
             )
-            _record_search_stats(project_dir, ranked, text, "none")
+            if record_stats:
+                _record_search_stats(project_dir, ranked, text, "none")
             return {"results": ranked, "mode": "keyword", "text": text}
 
         sim_scores = cosine_similarities(sub_blobs, query_vec)
@@ -549,7 +556,8 @@ def run_search(
         text = format_search_results(
             ranked, query, mode.upper(), compact=compact, full=full, raw=raw, max_lines=max_lines, notes=notes
         )
-        _record_search_stats(project_dir, ranked, text, eff_cfg.provider)
+        if record_stats:
+            _record_search_stats(project_dir, ranked, text, eff_cfg.provider)
         return {"results": ranked, "mode": mode, "text": text}
     finally:
         if db is not None:
@@ -629,6 +637,7 @@ def run_get(
     project_dir: str,
     target: str,
     symbol: str | None = None,
+    symbols: list[str] | None = None,
     lines_arg: str | None = None,
     raw: bool = False,
     context: int = 0,
@@ -661,6 +670,10 @@ def run_get(
     ranges: list[tuple[int, int, str]] = []
     used_fallback = False
 
+    requested_symbols = [s.strip() for s in (symbols or []) if s and s.strip()]
+    if symbol and symbol.strip() and symbol.strip() not in requested_symbols:
+        requested_symbols.insert(0, symbol.strip())
+
     if lines_arg:
         m = re.match(r"^(\d+)(?:-(\d+))?$", lines_arg.strip())
         if not m:
@@ -668,25 +681,31 @@ def run_get(
         s = max(1, int(m.group(1)) - context)
         e = min(total_lines, int(m.group(2) or m.group(1)) + context)
         ranges.append((s, e, ""))
-    elif symbol:
+    elif requested_symbols:
         syms = extract_symbols(content, rel_path, include_props=True, custom_rules=cfg.symbol_rules)
-        ql = symbol.lower()
-        exact = [s for s in syms if s["name"].lower() == ql or s["qualified_name"].lower() == ql]
-        matched_syms = exact if exact else [s for s in syms if ql in s["qualified_name"].lower() or ql in s["name"].lower()]
-        if matched_syms:
-            for s in matched_syms:
-                s_l = max(1, s["start_line"] - context)
-                e_l = min(total_lines, s["end_line"] + context)
-                ranges.append((s_l, e_l, s["qualified_name"]))
-        else:
-            word_rx = re.compile(r"\b" + re.escape(symbol) + r"\b", re.IGNORECASE)
-            hits = [idx + 1 for idx, line in enumerate(all_lines) if word_rx.search(line)]
-            if not hits:
-                hits = [idx + 1 for idx, line in enumerate(all_lines) if ql in line.lower()]
-            if not hits:
-                raise LocRagError(f"Symbol or text '{symbol}' not found in {rel_path}.")
-            used_fallback = True
-            ranges = _merge_line_ranges(hits, max(context, 12), total_lines)
+        seen_spans: set[tuple[int, int]] = set()
+        for req_sym in requested_symbols:
+            ql = req_sym.lower()
+            exact = [s for s in syms if s["name"].lower() == ql or s["qualified_name"].lower() == ql]
+            matched_syms = exact if exact else [s for s in syms if ql in s["qualified_name"].lower() or ql in s["name"].lower()]
+            if matched_syms:
+                for s in matched_syms:
+                    s_l = max(1, s["start_line"] - context)
+                    e_l = min(total_lines, s["end_line"] + context)
+                    if (s_l, e_l) not in seen_spans:
+                        seen_spans.add((s_l, e_l))
+                        ranges.append((s_l, e_l, s["qualified_name"]))
+            elif len(requested_symbols) == 1:
+                word_rx = re.compile(r"\b" + re.escape(req_sym) + r"\b", re.IGNORECASE)
+                hits = [idx + 1 for idx, line in enumerate(all_lines) if word_rx.search(line)]
+                if not hits:
+                    hits = [idx + 1 for idx, line in enumerate(all_lines) if ql in line.lower()]
+                if not hits:
+                    raise LocRagError(f"Symbol or text '{req_sym}' not found in {rel_path}.")
+                used_fallback = True
+                ranges = _merge_line_ranges(hits, max(context, 12), total_lines)
+            else:
+                raise LocRagError(f"Symbol '{req_sym}' not found in {rel_path}.")
     else:
         ranges.append((1, total_lines, ""))
 
@@ -914,9 +933,12 @@ def run_status(project_dir: str, wake: bool = False) -> dict:
                 if stale_cnt > 0:
                     notes.append(f"STALE: {stale_cnt} files")
                 if stored_sig == "keyword-only" or (total_vecs > 0 and non_zero_vecs == 0):
-                    notes.append("keyword-only index (0 embeddings)")
+                    if eff_cfg.provider == "none":
+                        notes.append("keyword-only index (0 embeddings)")
+                    else:
+                        notes.append(f"Layer 1 ready ({total_vecs} chunks pending embeddings; run `locrag index --embed`)")
                 elif non_zero_vecs < total_vecs:
-                    notes.append(f"WARNING: {total_vecs - non_zero_vecs} missing embeddings (--reindex)")
+                    notes.append(f"{total_vecs - non_zero_vecs} chunks pending embeddings (run `locrag index --embed`)")
                 sync_note = ", " + ", ".join(notes) if notes else ", up to date"
                 lines_out.append(
                     f"Index Status : READY (Schema v{SCHEMA_VERSION}, {files_cnt} files, {chunks_cnt} chunks, {sym_cnt} symbols, {size_kb:.1f} KB{sync_note})"

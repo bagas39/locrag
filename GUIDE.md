@@ -12,7 +12,7 @@ Benchmark token savings in your repository right away without installing anythin
 npx locrag bench
 ```
 
-You can also run any command directly through `npx locrag` (`scan`, `outline`, `get`, `refs`, `search`, `stats`), or install `locrag` into the current project or globally across detected agents:
+You can also run any command directly through `npx locrag` (`scan`, `context`, `dupes`, `similar`, `map`, `find`, `outline`, `get`, `refs`, `search`, `stats`), or install `locrag` into the current project or globally across detected agents:
 
 ```bash
 npx locrag
@@ -58,20 +58,20 @@ Run `locrag setup` anytime to switch providers. Settings are saved to `~/.locrag
 
 ### macOS & Linux (Native Ollama)
 
-1. Install Ollama and pull an embedding model:
+1. Install Ollama and pull a recommended code/multilingual embedding model (default: `qwen3-embedding:0.6b`; `bge-m3`, `embeddinggemma-2`, and `nomic-embed-text` are also auto-detected with automatic model-family task prefixes):
    ```bash
-   ollama pull nomic-embed-text
+   ollama pull qwen3-embedding:0.6b
    ```
 2. Configure `locrag`:
    ```bash
-   locrag setup --provider ollama --embed-model nomic-embed-text
+   locrag setup --provider ollama --embed-model qwen3-embedding:0.6b
    ```
 
 ### Windows (Native Ollama)
 
 ```powershell
-ollama pull nomic-embed-text
-locrag setup --provider ollama --embed-model nomic-embed-text
+ollama pull qwen3-embedding:0.6b
+locrag setup --provider ollama --embed-model qwen3-embedding:0.6b
 ```
 
 ### Windows (Ollama inside WSL2)
@@ -79,7 +79,7 @@ locrag setup --provider ollama --embed-model nomic-embed-text
 If your GPU Ollama server lives inside WSL2:
 
 ```powershell
-locrag setup --provider ollama-wsl --wsl-distro Ubuntu --embed-model nomic-embed-text
+locrag setup --provider ollama-wsl --wsl-distro Ubuntu --embed-model qwen3-embedding:0.6b
 ```
 
 Leave `--wsl-distro` empty to use your default WSL distribution. `locrag status --wake` wakes WSL on demand.
@@ -102,7 +102,7 @@ locrag setup \
 locrag setup --provider none
 ```
 
-All disk and FTS5 tools (`scan`, `outline`, `get`, `refs`, `search --mode keyword`, `index --keyword-only`) remain active with zero background RAM usage.
+All disk and FTS5 tools (`scan`, `map`, `find`, `outline`, `get`, `refs`, `search --mode keyword`, `index --keyword-only`) remain active with zero background RAM usage. Note on 2-layer sync: `locrag index` always updates Layer 1 (`symbols` + `FTS5`) immediately and backfills Layer 2 vectors for any `NULL` chunks when your provider is online (or later via `locrag index --embed`).
 
 ## 3. Per-Project Customization (`.locrag/config.json`)
 

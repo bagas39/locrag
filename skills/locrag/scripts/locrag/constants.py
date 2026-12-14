@@ -10,7 +10,19 @@ MAX_CHUNK_CHARS = 2000
 RRF_K = 60
 
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434"
-DEFAULT_OLLAMA_EMBED_MODEL = "nomic-embed-text"
+DEFAULT_OLLAMA_EMBED_MODEL = "qwen3-embedding:0.6b"
+PREFERRED_OLLAMA_EMBED_MODELS = (
+    "qwen3-embedding:0.6b",
+    "qwen3-embedding",
+    "embeddinggemma-2",
+    "bge-m3",
+    "embeddinggemma",
+    "nomic-embed-text",
+    "mxbai-embed-large",
+    "snowflake-arctic-embed",
+    "all-minilm",
+)
+EMBED_FORMAT_VERSION = "v2"
 DEFAULT_OPENAI_BASE_URL = "http://127.0.0.1:1234/v1"
 DEFAULT_OPENAI_EMBED_MODEL = "text-embedding-nomic-embed-text-v1.5"
 DEFAULT_OPENAI_KEY_ENV = "OPENAI_API_KEY"

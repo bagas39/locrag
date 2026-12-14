@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 
 from .config import GlobalConfig
-from .constants import MAX_CHUNK_CHARS
+from .constants import DEFAULT_OLLAMA_EMBED_MODEL, MAX_CHUNK_CHARS, PREFERRED_OLLAMA_EMBED_MODELS
 from .vectors import has_numpy
 
 _wsl_keepalive_proc: subprocess.Popen | None = None
@@ -155,6 +155,42 @@ def _pick_chat_model(models: list[str]) -> str:
     return models[0] if models else ""
 
 
+def pick_best_embed_model(models: list[str], fallback: str = DEFAULT_OLLAMA_EMBED_MODEL) -> str:
+    """Select the strongest locally installed embedding model by priority order."""
+    if not models:
+        return fallback
+    for pref in PREFERRED_OLLAMA_EMBED_MODELS:
+        for m in models:
+            ml = m.lower()
+            base = ml.split(":", 1)[0]
+            if ml == pref or base == pref or ml.startswith(pref + ":"):
+                return m
+    for m in models:
+        low = m.lower()
+        if "embed" in low or "bge" in low or "minilm" in low:
+            return m
+    return fallback
+
+
+def format_embed_input(text: str, model: str, is_query: bool = False) -> str:
+    """Apply model-family task instructions/prefixes expected by local embedding models."""
+    body = text[:MAX_CHUNK_CHARS]
+    low = (model or "").lower()
+    if "nomic-embed" in low:
+        return f"search_query: {body}" if is_query else f"search_document: {body}"
+    if "qwen3-embedding" in low:
+        if is_query:
+            return f"Instruct: Given a code search query, retrieve relevant code snippets\nQuery: {body}"
+        return body
+    if "embeddinggemma" in low:
+        return f"task: code retrieval | query: {body}" if is_query else f"title: none | text: {body}"
+    if "e5" in low:
+        return f"query: {body}" if is_query else f"passage: {body}"
+    if any(tag in low for tag in ("bge-", "mxbai-embed", "snowflake-arctic-embed")):
+        return f"Represent this sentence for searching relevant passages: {body}" if is_query else body
+    return body
+
+
 class EmbeddingClient:
     """Unified client for Ollama, Windows WSL Ollama, OpenAI-compatible servers, or None."""
 
@@ -243,16 +279,18 @@ class EmbeddingClient:
         keep_alive: bool = False,
         ollama_retries: int = 20,
         allow_wake: bool = True,
+        is_query: bool = False,
     ) -> list[float]:
         if not self.ensure_running(keep_alive=keep_alive, retries=ollama_retries, allow_wake=allow_wake):
             raise RuntimeError(f"Embedding provider offline ({self.cfg.active_endpoint_label()})")
 
-        if len(text) > MAX_CHUNK_CHARS:
-            text = text[:MAX_CHUNK_CHARS]
-
         if self.cfg.provider == "openai-compat":
-            return self._embed_openai_one(text, model or self.cfg.openai_embed_model, retries=retries)
-        return self._embed_ollama_one(text, model or self.cfg.embed_model, retries=retries)
+            target_model = model or self.cfg.openai_embed_model
+            formatted = format_embed_input(text, target_model, is_query=is_query)
+            return self._embed_openai_one(formatted, target_model, retries=retries)
+        target_model = model or self.cfg.embed_model
+        formatted = format_embed_input(text, target_model, is_query=is_query)
+        return self._embed_ollama_one(formatted, target_model, retries=retries)
 
     def _embed_openai_one(self, text: str, model: str, retries: int = 3) -> list[float]:
         url = f"{self.cfg.openai_base_url}/embeddings"
@@ -288,10 +326,10 @@ class EmbeddingClient:
         for attempt in range(retries):
             if use_legacy:
                 url = legacy_url
-                payload = json.dumps({"model": model, "prompt": text}).encode("utf-8")
+                payload = json.dumps({"model": model, "prompt": text, "keep_alive": "10m"}).encode("utf-8")
             else:
                 url = embed_url
-                payload = json.dumps({"model": model, "input": text}).encode("utf-8")
+                payload = json.dumps({"model": model, "input": text, "keep_alive": "10m"}).encode("utf-8")
             req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
             try:
                 with urllib.request.urlopen(req, timeout=30) as resp:
@@ -337,7 +375,7 @@ class EmbeddingClient:
             headers = self._openai_headers()
             results: list[list[float]] = []
             for i in range(0, len(texts), batch_size):
-                batch = [t[:MAX_CHUNK_CHARS] for t in texts[i : i + batch_size]]
+                batch = [format_embed_input(t, target_model, is_query=False) for t in texts[i : i + batch_size]]
                 payload = json.dumps({"model": target_model, "input": batch}).encode("utf-8")
                 req = urllib.request.Request(url, data=payload, headers=headers)
                 try:
@@ -358,8 +396,8 @@ class EmbeddingClient:
         embed_url = f"{self.cfg.ollama_url}/api/embed"
         results = []
         for i in range(0, len(texts), batch_size):
-            batch = [t[:MAX_CHUNK_CHARS] for t in texts[i : i + batch_size]]
-            payload = json.dumps({"model": target_model, "input": batch}).encode("utf-8")
+            batch = [format_embed_input(t, target_model, is_query=False) for t in texts[i : i + batch_size]]
+            payload = json.dumps({"model": target_model, "input": batch, "keep_alive": "10m"}).encode("utf-8")
             req = urllib.request.Request(embed_url, data=payload, headers={"Content-Type": "application/json"})
             try:
                 with urllib.request.urlopen(req, timeout=60) as resp:

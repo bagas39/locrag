@@ -98,6 +98,28 @@ class TestConfigAndIndexer(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_two_layer_sync_saves_layer1_when_provider_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            root.mkdir()
+            (root / "mod.py").write_text("def compute_tax(v: float) -> float:\n    return v * 0.1\n", encoding="utf-8")
+            off_cfg = GlobalConfig(provider="ollama", ollama_url="http://127.0.0.1:1")
+
+            db, changed, logs = sync_index(
+                str(root),
+                if_online=True,
+                quiet_if_clean=False,
+                global_cfg=off_cfg,
+                log_stream=None,
+            )
+            try:
+                self.assertGreaterEqual(changed, 1)
+                self.assertEqual(db.get_stats(), (1, 1, 1))
+                self.assertEqual(len(db.get_chunks_missing_embeddings()), 1)
+                self.assertTrue(any("pending embeddings" in line for line in logs))
+            finally:
+                db.close()
+
 
 if __name__ == "__main__":
     unittest.main()

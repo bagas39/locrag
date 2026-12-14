@@ -6,6 +6,7 @@ import json
 import sys
 
 from . import __version__
+from .insights import run_context, run_dupes, run_find, run_map, run_similar
 from .search import (
     LocRagError,
     run_get,
@@ -54,6 +55,11 @@ TOOLS = [
             "properties": {
                 "target": {"type": "string", "description": "File path or shorthand File.py:start-end."},
                 "symbol": {"type": "string", "description": "Symbol name or text fallback to retrieve."},
+                "symbols": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Batch list of symbol names to retrieve from target file.",
+                },
                 "lines": {"type": "string", "description": "Line range START-END or single line."},
                 "raw": {"type": "boolean", "description": "Return verbatim text without line numbers."},
                 "context": {"type": "integer", "description": "Extra context lines before and after."},
@@ -110,6 +116,69 @@ TOOLS = [
                 "reindex": {"type": "boolean", "description": "Force full re-index."},
                 "if_online": {"type": "boolean", "description": "Skip silently if embedding provider is offline."},
                 "keyword_only": {"type": "boolean", "description": "Index symbols and FTS5 tokens without embeddings."},
+                "embed": {"type": "boolean", "description": "Require provider and backfill missing Layer 2 embeddings."},
+            },
+        },
+    },
+    {
+        "name": "locrag_context",
+        "description": "Build a 1-shot context pack (top semantic matches, file outlines, and callers) for a task or bug.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["task"],
+            "properties": {
+                "task": {"type": "string", "description": "Bug description, feature goal, or question."},
+                "path": {"type": "string", "description": "Project directory (default: current directory)."},
+                "top": {"type": "integer", "description": "Maximum matches (default 5)."},
+                "mode": {"type": "string", "enum": ["hybrid", "vector", "keyword"], "description": "Search mode."},
+                "ext": {"type": "string", "description": "Comma-separated extensions."},
+                "dir": {"type": "string", "description": "Subdirectory filter."},
+                "max_refs": {"type": "integer", "description": "Maximum caller lines (default 8)."},
+            },
+        },
+    },
+    {
+        "name": "locrag_dupes",
+        "description": "Detect near-duplicate code blocks across stored vectors (or pass target for similar blocks) with 0 extra Ollama calls.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Project directory (default: current directory)."},
+                "target": {"type": "string", "description": "Optional file.py:symbol or symbol to find similar blocks instead of all pairs."},
+                "threshold": {"type": "number", "description": "Minimum cosine similarity for pair mode (default 0.85)."},
+                "top": {"type": "integer", "description": "Maximum results (default 15 for dupes, 5 for similar)."},
+                "ext": {"type": "string", "description": "Comma-separated extensions."},
+                "dir": {"type": "string", "description": "Subdirectory filter."},
+                "same_file": {"type": "boolean", "description": "Include non-overlapping pairs in the same file."},
+            },
+        },
+    },
+    {
+        "name": "locrag_map",
+        "description": "Return a 1-screen repository symbol map from SQLite or disk (0-Ollama).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "description": "Project directory (default: current directory)."},
+                "dir": {"type": "string", "description": "Subdirectory filter."},
+                "ext": {"type": "string", "description": "Comma-separated extensions."},
+                "max_files": {"type": "integer", "description": "Maximum files to include (default 40)."},
+            },
+        },
+    },
+    {
+        "name": "locrag_find",
+        "description": "Locate global symbol definitions across the codebase from SQLite or disk (0-Ollama).",
+        "inputSchema": {
+            "type": "object",
+            "required": ["symbol"],
+            "properties": {
+                "symbol": {"type": "string", "description": "Symbol name or substring."},
+                "path": {"type": "string", "description": "Project directory (default: current directory)."},
+                "kind": {"type": "string", "description": "Optional symbol kind filter."},
+                "dir": {"type": "string", "description": "Subdirectory filter."},
+                "ext": {"type": "string", "description": "Comma-separated extensions."},
+                "limit": {"type": "integer", "description": "Maximum results (default 30)."},
             },
         },
     },
@@ -153,10 +222,13 @@ def _call_tool(name: str, args: dict) -> str:
         target = args.get("target")
         if not target:
             raise LocRagError("Missing required parameter: target")
+        raw_syms = args.get("symbols")
+        batch_syms = [str(s) for s in raw_syms] if isinstance(raw_syms, list) else None
         return run_get(
             project_dir,
             str(target),
             symbol=args.get("symbol"),
+            symbols=batch_syms,
             lines_arg=args.get("lines"),
             raw=bool(args.get("raw", False)),
             context=int(args.get("context", 0) or 0),
@@ -198,7 +270,58 @@ def _call_tool(name: str, args: dict) -> str:
             reindex=bool(args.get("reindex", False)),
             if_online=bool(args.get("if_online", False)),
             keyword_only=bool(args.get("keyword_only", False)),
+            embed=bool(args.get("embed", False)),
             stream=None,
+        )["text"]
+    if name == "locrag_context":
+        task = args.get("task")
+        if not task:
+            raise LocRagError("Missing required parameter: task")
+        return run_context(
+            project_dir,
+            str(task),
+            top_k=int(args["top"]) if "top" in args and args["top"] is not None else 5,
+            ext_arg=args.get("ext"),
+            sub_dir=args.get("dir"),
+            mode=str(args.get("mode") or "hybrid"),
+            max_refs=int(args["max_refs"]) if "max_refs" in args and args["max_refs"] is not None else 8,
+        )["text"]
+    if name == "locrag_dupes":
+        target = args.get("target")
+        if target:
+            return run_similar(
+                project_dir,
+                str(target),
+                top_k=int(args["top"]) if "top" in args and args["top"] is not None else 5,
+                ext_arg=args.get("ext"),
+                sub_dir=args.get("dir"),
+            )["text"]
+        return run_dupes(
+            project_dir,
+            threshold=float(args["threshold"]) if "threshold" in args and args["threshold"] is not None else 0.85,
+            top_k=int(args["top"]) if "top" in args and args["top"] is not None else 15,
+            ext_arg=args.get("ext"),
+            sub_dir=args.get("dir"),
+            include_same_file=bool(args.get("same_file", False)),
+        )["text"]
+    if name == "locrag_map":
+        return run_map(
+            project_dir,
+            sub_dir=args.get("dir"),
+            ext_arg=args.get("ext"),
+            max_files=int(args["max_files"]) if "max_files" in args and args["max_files"] is not None else 40,
+        )["text"]
+    if name == "locrag_find":
+        symbol = args.get("symbol")
+        if not symbol:
+            raise LocRagError("Missing required parameter: symbol")
+        return run_find(
+            project_dir,
+            str(symbol),
+            kind=args.get("kind"),
+            sub_dir=args.get("dir"),
+            ext_arg=args.get("ext"),
+            limit=int(args["limit"]) if "limit" in args and args["limit"] is not None else 30,
         )["text"]
     if name == "locrag_status":
         return run_status(project_dir, wake=bool(args.get("wake", False)))["text"]

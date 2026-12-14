@@ -14,6 +14,9 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SRC_DIR = str(REPO_ROOT / "src")
 
 
+_CAPTURED_PAYLOADS: list[dict] = []
+
+
 def _embed_text(text: str) -> list[float]:
     low = text.lower()
     return [
@@ -48,6 +51,7 @@ class _MockProviderHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         payload = json.loads(self.rfile.read(length).decode("utf-8"))
         if self.path == "/api/embed":
+            _CAPTURED_PAYLOADS.append(payload)
             inp = payload.get("input", [])
             items = inp if isinstance(inp, list) else [inp]
             body = {"embeddings": [_embed_text(x) for x in items]}
@@ -89,6 +93,17 @@ class TestSearchAndCli(unittest.TestCase):
             "def verify_auth_token(token: str) -> bool:\n"
             "    if not token:\n"
             "        return False\n"
+            "    return token.startswith('ok_')\n\n"
+            "def refresh_auth_session(token: str) -> str:\n"
+            "    if not verify_auth_token(token):\n"
+            "        return ''\n"
+            "    return token + '_fresh'\n",
+            encoding="utf-8",
+        )
+        (root / "src" / "legacy_auth.py").write_text(
+            "def validate_legacy_token(token: str) -> bool:\n"
+            "    if not token:\n"
+            "        return False\n"
             "    return token.startswith('ok_')\n",
             encoding="utf-8",
         )
@@ -125,7 +140,23 @@ class TestSearchAndCli(unittest.TestCase):
 
             r_scan = self._run_cli(["scan", "--path", str(root)], env)
             self.assertEqual(r_scan.returncode, 0, r_scan.stderr)
-            self.assertIn("3 active text files", r_scan.stdout)
+            self.assertIn("4 active text files", r_scan.stdout)
+
+            r_map = self._run_cli(["map", "--path", str(root)], env)
+            self.assertEqual(r_map.returncode, 0, r_map.stderr)
+            self.assertIn("verify_auth_token", r_map.stdout)
+
+            r_find = self._run_cli(["find", "calculate_invoice_tax", "--path", str(root)], env)
+            self.assertEqual(r_find.returncode, 0, r_find.stderr)
+            self.assertIn("billing.py", r_find.stdout)
+
+            r_get_batch = self._run_cli(
+                ["get", "auth.py", "--symbols", "verify_auth_token,refresh_auth_session", "--raw", "--path", str(root)],
+                env,
+            )
+            self.assertEqual(r_get_batch.returncode, 0, r_get_batch.stderr)
+            self.assertIn("def verify_auth_token", r_get_batch.stdout)
+            self.assertIn("def refresh_auth_session", r_get_batch.stdout)
 
             r_out = self._run_cli(["outline", "src/auth.py", "--path", str(root)], env)
             self.assertEqual(r_out.returncode, 0, r_out.stderr)
@@ -195,6 +226,35 @@ class TestSearchAndCli(unittest.TestCase):
                 self.assertEqual(r_srch1.returncode, 0, r_srch1.stderr)
                 self.assertIn("HYBRID", r_srch1.stdout)
                 self.assertIn("auth.py", r_srch1.stdout)
+                self.assertTrue(any(p.get("keep_alive") == "10m" for p in _CAPTURED_PAYLOADS))
+
+                r_ctx1 = self._run_cli(["context", "verify auth token", "--path", str(root)], env)
+                self.assertEqual(r_ctx1.returncode, 0, r_ctx1.stderr)
+                self.assertIn("## 1. Top Matches", r_ctx1.stdout)
+                self.assertIn("## 2. File Outlines", r_ctx1.stdout)
+                self.assertIn("## 3. Cross-File Callers", r_ctx1.stdout)
+
+                r_dupes = self._run_cli(["dupes", "--threshold", "0.95", "--path", str(root)], env)
+                self.assertEqual(r_dupes.returncode, 0, r_dupes.stderr)
+                self.assertIn("auth.py", r_dupes.stdout)
+                self.assertIn("legacy_auth.py", r_dupes.stdout)
+
+                r_sim = self._run_cli(["similar", "auth.py:verify_auth_token", "--path", str(root)], env)
+                self.assertEqual(r_sim.returncode, 0, r_sim.stderr)
+                self.assertIn("Cosine:", r_sim.stdout)
+
+                # Test 2-layer backfill: add keyword-only chunk then backfill via --embed
+                (root / "src" / "cache.py").write_text(
+                    "def store_redis_cache(key: str, val: str) -> None:\n"
+                    "    cache_map = {key: val}\n"
+                    "    return None\n",
+                    encoding="utf-8",
+                )
+                r_kw_idx = self._run_cli(["index", "--keyword-only", "--path", str(root)], env)
+                self.assertEqual(r_kw_idx.returncode, 0, r_kw_idx.stderr)
+                r_embed_backfill = self._run_cli(["index", "--embed", "--path", str(root)], env)
+                self.assertEqual(r_embed_backfill.returncode, 0, r_embed_backfill.stderr)
+                self.assertIn("[OK] Indexed", r_embed_backfill.stdout)
 
                 r_ask1 = self._run_cli(["ask", "how are tokens verified?", "--path", str(root)], env)
                 self.assertEqual(r_ask1.returncode, 0, r_ask1.stderr)
@@ -226,6 +286,28 @@ class TestSearchAndCli(unittest.TestCase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_embed_formatting_and_model_selection(self):
+        from locrag.embeddings import format_embed_input, pick_best_embed_model
+        from locrag.symbols import build_chunk_embed_text, split_identifier_tokens
+
+        picked = pick_best_embed_model(["nomic-embed-text:latest", "qwen3-embedding:0.6b", "llama3:8b"])
+        self.assertEqual(picked, "qwen3-embedding:0.6b")
+
+        qwen_q = format_embed_input("find auth handler", "qwen3-embedding:0.6b", is_query=True)
+        self.assertIn("Instruct:", qwen_q)
+        self.assertIn("Query: find auth handler", qwen_q)
+
+        nomic_doc = format_embed_input("def foo(): pass", "nomic-embed-text:latest", is_query=False)
+        self.assertTrue(nomic_doc.startswith("search_document: "))
+
+        kw = split_identifier_tokens("src/AuthTokenService.py")
+        self.assertIn("auth", kw)
+        self.assertIn("token", kw)
+
+        emb_txt = build_chunk_embed_text("src/auth.py", "verifyToken", "def verifyToken():\n    pass\n")
+        self.assertNotIn("Lines:", emb_txt)
+        self.assertIn("Keywords:", emb_txt)
 
 
 if __name__ == "__main__":

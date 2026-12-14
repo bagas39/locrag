@@ -178,3 +178,31 @@ export function detectPresentAgents(homeDir = getHomeDir(), projectDir = process
     agent.detectPaths.some((p) => fs.existsSync(p))
   );
 }
+
+const PREFERRED_OLLAMA_EMBED_MODELS = [
+  "qwen3-embedding:0.6b",
+  "qwen3-embedding",
+  "embeddinggemma-2",
+  "bge-m3",
+  "embeddinggemma",
+  "nomic-embed-text",
+  "mxbai-embed-large",
+  "snowflake-arctic-embed",
+  "all-minilm",
+];
+
+export function pickBestOllamaEmbedModel(models = [], fallback = "qwen3-embedding:0.6b") {
+  if (!Array.isArray(models) || models.length === 0) return fallback;
+  for (const pref of PREFERRED_OLLAMA_EMBED_MODELS) {
+    for (const m of models) {
+      const ml = String(m).toLowerCase();
+      const base = ml.split(":", 1)[0];
+      if (ml === pref || base === pref || ml.startsWith(`${pref}:`)) return m;
+    }
+  }
+  for (const m of models) {
+    const ml = String(m).toLowerCase();
+    if (ml.includes("embed") || ml.includes("bge") || ml.includes("minilm")) return m;
+  }
+  return fallback;
+}

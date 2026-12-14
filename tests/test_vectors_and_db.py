@@ -90,6 +90,23 @@ class TestVectorsAndDb(unittest.TestCase):
                 fts = db.search_keyword("auth_token_check", limit=10)
                 self.assertEqual(len(fts), 4)
 
+                missing = db.get_chunks_missing_embeddings()
+                self.assertEqual(len(missing), 1)
+                self.assertEqual(missing[0]["symbol"], "kw_fn")
+                db.update_chunk_embeddings([(missing[0]["id"], vectors.pack_vector([0.0, 1.0, 0.0, 0.0]))])
+                self.assertEqual(len(db.get_chunks_missing_embeddings()), 0)
+
+    def test_average_and_pairwise_cosine(self):
+        b1 = vectors.pack_vector([1.0, 0.0, 0.0, 0.0])
+        b2 = vectors.pack_vector([0.98, 0.1, 0.0, 0.0])
+        b3 = vectors.pack_vector([0.0, 1.0, 0.0, 0.0])
+        avg = vectors.average_unit_vectors([b1, b2])
+        self.assertGreater(avg[0], 0.99)
+        pairs = vectors.pairwise_cosine_above([b1, b2, b3], threshold=0.90)
+        self.assertEqual(len(pairs), 1)
+        self.assertEqual((pairs[0][0], pairs[0][1]), (0, 1))
+        self.assertGreaterEqual(pairs[0][2], 0.90)
+
     def test_legacy_rag_dir_fallback(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

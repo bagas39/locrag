@@ -697,6 +697,35 @@ def extract_symbols(
     return []
 
 
+def split_identifier_tokens(text: str, max_tokens: int = 24) -> str:
+    """Break camelCase, PascalCase, snake_case, and path delimiters into readable keywords."""
+    if not text:
+        return ""
+    spaced = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    spaced = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", spaced)
+    raw_tokens = re.findall(r"[A-Za-z0-9]+", spaced.lower())
+    seen: set[str] = set()
+    unique: list[str] = []
+    for tok in raw_tokens:
+        if len(tok) <= 1 or tok.isdigit():
+            continue
+        if tok not in seen:
+            seen.add(tok)
+            unique.append(tok)
+            if len(unique) >= max_tokens:
+                break
+    return " ".join(unique)
+
+
+def build_chunk_embed_text(rel_path: str, symbol: str, content: str) -> str:
+    """Build clean embedding input with symbol keywords and without line-number noise."""
+    sym_part = f" | Symbol: {symbol}" if symbol else ""
+    kw = split_identifier_tokens(f"{rel_path} {symbol}")
+    kw_part = f" | Keywords: {kw}" if kw else ""
+    header = f"# File: {rel_path}{sym_part}{kw_part}\n"
+    return header + content
+
+
 def _slice_chunks_for_range(lines: list[str], rel_path: str, start_1: int, end_1: int, symbol: str) -> list[dict]:
     total = len(lines)
     start_1 = max(1, start_1)
@@ -710,14 +739,12 @@ def _slice_chunks_for_range(lines: list[str], rel_path: str, start_1: int, end_1
         sub_end = min(cur + TARGET_CHUNK_LINES, limit)
         chunk_text = "".join(lines[cur:sub_end])
         if chunk_text.strip():
-            sym_part = f" | Symbol: {symbol}" if symbol else ""
-            header = f"# File: {rel_path}{sym_part} | Lines: {cur + 1}-{sub_end}\n"
             out.append({
                 "start_line": cur + 1,
                 "end_line": sub_end,
                 "symbol": symbol,
                 "content": chunk_text,
-                "embed_text": header + chunk_text,
+                "embed_text": build_chunk_embed_text(rel_path, symbol, chunk_text),
             })
         if sub_end >= limit:
             break
@@ -749,13 +776,12 @@ def chunk_file(
                 out_str = ("\n[Output]:\n" + "\n".join(outputs_text)[:1500]) if outputs_text else ""
                 chunk_content = f"[{cell_type.upper()} CELL #{cell_idx}]\n{source}{out_str}"
                 sym_name = f"cell_{cell_idx}"
-                header = f"# File: {rel_path} | Symbol: {sym_name} ({cell_type})\n"
                 chunks.append({
                     "start_line": cell_idx,
                     "end_line": cell_idx,
                     "symbol": sym_name,
                     "content": chunk_content,
-                    "embed_text": header + chunk_content[:MAX_CHUNK_CHARS],
+                    "embed_text": build_chunk_embed_text(rel_path, f"{sym_name} ({cell_type})", chunk_content[:MAX_CHUNK_CHARS]),
                 })
             return chunks
         except Exception:

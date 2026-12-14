@@ -38,16 +38,16 @@
 Measured directly on this repository by `locrag bench` (`bench/benchmark.py`):
 
 <!-- BENCHMARK_TABLE_START -->
-Benchmark target: `locrag` (58 source files) | Estimator: `ceil(chars / 4) approx`
+Benchmark target: `locrag` (59 source files) | Estimator: `ceil(chars / 4) approx`
 
 | Task | Raw File Reads | With `locrag` | Tokens Before | Tokens After | Saved |
 |---|---|---|---:|---:|---:|
-| 1. Repo orientation | File tree + root manifests | `locrag scan` | 4,802 | 228 | 95.3% |
-| 2. Map large module (search.py) | Full `read_file` | `locrag outline` | 9,641 | 268 | 97.2% |
-| 3. Fetch `run_ask` before edit | Full `read_file` | `locrag get --symbol --raw` | 9,641 | 407 | 95.8% |
-| 4. Trace callers (`ProjectConfig`) | Read all 4 matching files | `locrag refs ProjectConfig --dir src` | 20,556 | 413 | 98.0% |
-| 5. Locate implementation (`search --compact`) | Read top 2 candidate files | `locrag search --compact --dir src` | 3,755 | 289 | 92.3% |
-| **Total across workflow** | - | - | **48,395** | **1,605** | **96.7%** |
+| 1. Repo orientation | File tree + root manifests | `locrag scan` | 5,589 | 228 | 95.9% |
+| 2. Map large module (search.py) | Full `read_file` | `locrag outline` | 9,924 | 268 | 97.3% |
+| 3. Fetch `run_index` before edit | Full `read_file` | `locrag get --symbol --raw` | 9,924 | 202 | 98.0% |
+| 4. Trace callers (`ProjectConfig`) | Read all 5 matching files | `locrag refs ProjectConfig --dir src` | 26,678 | 585 | 97.8% |
+| 5. Locate implementation (`search --compact`) | Read top 2 candidate files | `locrag search --compact --dir src` | 4,807 | 303 | 93.7% |
+| **Total across workflow** | - | - | **56,922** | **1,586** | **97.2%** |
 <!-- BENCHMARK_TABLE_END -->
 
 ### Real-World Open-Source Benchmarks
@@ -66,26 +66,26 @@ Reproduce on any repo:
 git clone --depth 1 https://github.com/vitejs/vite.git && npx locrag bench --path vite
 ```
 
-### Local Semantic RAG Benchmark (Ollama `nomic-embed-text`, $0.00 Cloud Cost)
+### Local Semantic RAG Benchmark (Ollama `qwen3-embedding:0.6b`, $0.00 Cloud Cost)
 
-Measured locally on an NVIDIA GeForce RTX 4060 Laptop GPU via WSL2 Ollama (`nomic-embed-text:latest`, 768 dimensions):
+Measured locally on an NVIDIA GeForce RTX 4060 Laptop GPU via WSL2 Ollama (`qwen3-embedding:0.6b`, 1024 dimensions, 32K context):
 
 | Repository | Commit | Files Indexed | Chunks | Index Time | SQLite DB | Cloud Cost |
 |---|---|---:|---:|---:|---:|---:|
-| `locrag` (this repo) | working tree | 74 | 615 | 13.88s | 3.28 MB | $0.00 |
-| [`vitejs/vite`](https://github.com/vitejs/vite) | `c271288` | 2,832 | 8,667 | 212.72s | 41.57 MB | $0.00 |
+| `locrag` (this repo) | working tree | 76 | 704 | 53.03s | 4.25 MB | $0.00 |
+| [`vitejs/vite`](https://github.com/vitejs/vite) (`packages/vite/src`) | `c271288` | 573 | 3,404 | 218.18s | 18.84 MB | $0.00 |
 
-Conceptual intent queries where the exact phrase does not exist verbatim in source (`grep` / `rg` returns 0 matches):
+Conceptual and cross-lingual intent queries where the exact phrase does not exist verbatim in source (`grep` / `rg` returns 0 matches):
 
-| Query (paraphrased intent) | Scope | Literal `grep` | Keyword-Only (FTS5) | Hybrid Local Ollama (RRF + Vec) |
+| Query (paraphrased / cross-lingual intent) | Scope | Literal `grep` | Keyword-Only (FTS5) | Hybrid Local Ollama (`qwen3-embedding:0.6b`) |
 |---|---|---:|---|---|
-| `"strip null bytes from windows utf16 command output"` | `locrag` (`src`) | 0 matches | Missed top 3 (`db.py` #1) | **#1** `detect_wsl_distros` (`89.2ms`, Vec `0.559`) |
-| `"stop the agent from reading huge files and suggest outline"` | `locrag` (`src`) | 0 matches | Missed top 3 (`indexer.py` #1) | **#2** `handle_pre_read` (`67.5ms`, Vec `0.565`) |
-| `"propagate hot module reload updates to connected browser clients"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #5 `hmr.ts` (`30.3ms`) | **#1-#3** `bundledDevHmr.ts` + `hmr.ts` (`199.0ms`) |
-| `"invalidate cached dependency graph nodes after file edit"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | Missed top 5 (`invokeMethods.ts` #1) | **#2-#3** `HMRContext.invalidate` (`377.4ms`) |
-| `"forward dev server requests to backend api proxy"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #1 `proxy.ts` (`29.9ms`) | **#1** `proxy.ts` (`176.9ms`, RRF `0.0161`) |
+| `"strip null bytes from windows utf16 command output"` | `locrag` (`src`) | 0 matches | Missed top 3 (`insights.py` #1) | **#1** `detect_wsl_distros` (`358.0ms`, Vec `0.441`) |
+| `"hapus null byte dari output perintah utf16 windows"` (Indonesian -> English code) | `locrag` (`src`) | 0 matches | Missed #1 (`db.py` #1) | **#1** `detect_wsl_distros` (`219.3ms`, Vec `0.385`) |
+| `"propagate hot module reload updates to connected browser clients"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #3 `hmr.ts` (`bundledDev.ts` #1-#2) | **#1-#3** all `hmr.ts` (`updateModules`, `handleHMRUpdate`, `322.6ms`, Vec `0.680`) |
+| `"invalidate cached dependency graph nodes after file edit"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | Missed top 3 (`invokeMethods.ts` #1) | **#1** `HMRContext.invalidate` + **#2** `BundledDevHMRContext.invalidate` (`433.9ms`) |
+| `"forward dev server requests to backend api proxy"` | `vitejs/vite` (`packages/vite/src`) | 0 matches | #1 `ProxyOptions` type (`10.1ms`) | **#1** `proxyMiddleware` implementation (`241.2ms`, Vec `0.568`) |
 
-Across all 5 conceptual queries on `packages/vite/src` (583 core TypeScript files inside the 2,832-file index), hybrid search averaged `248.5ms` per query at `$0.00` cloud cost. Note: when reading `hmr.ts` verbatim would cost `8,605` tokens (`1,194` lines), a `--compact --top 3` hybrid search returns the matching snippets in `211` tokens.
+Across all 5 conceptual queries on `packages/vite/src`, hybrid search averaged `332.0ms` per query at `$0.00` cloud cost. Note: `locrag` automatically applies model-family task instructions (`qwen3-embedding`, `nomic-embed-text`, `embeddinggemma-2`, `bge-m3`, `e5`) and strips line-number noise from chunk headers.
 
 ## Try in 3 Seconds & Install
 
@@ -97,7 +97,7 @@ Run `bench` inside any repository to measure how many tokens `locrag` saves on y
 npx locrag bench
 ```
 
-You can also run any `locrag` command directly through `npx locrag` (`scan`, `outline`, `get`, `refs`, `search`, `stats`) without installing a separate Python package first.
+You can also run any `locrag` command directly through `npx locrag` (`scan`, `context`, `dupes`, `similar`, `map`, `find`, `outline`, `get`, `refs`, `search`, `stats`) without installing a separate Python package first.
 
 ### 2. Install for Your Coding Agents
 
@@ -140,58 +140,88 @@ npx locrag --yes --scope project --agents claude,antigravity --provider ollama
   codex plugin marketplace add bagas39/locrag
   codex plugin add locrag@locrag
   ```
-- **Optional stdio MCP server** (`locrag mcp` or `node .claude-plugin/mcp-launcher.mjs`): exposes `locrag_scan`, `locrag_outline`, `locrag_get`, `locrag_refs`, `locrag_search`, `locrag_index`, `locrag_status`, and `locrag_stats`.
+- **Optional stdio MCP server** (`locrag mcp` or `node .claude-plugin/mcp-launcher.mjs`): exposes 12 tools (`locrag_scan`, `locrag_map`, `locrag_find`, `locrag_outline`, `locrag_get`, `locrag_refs`, `locrag_search`, `locrag_context`, `locrag_dupes`, `locrag_index`, `locrag_status`, and `locrag_stats`).
 
 ## Why locrag Beats Plain `grep`
 
-Exact string search misses intent when query words are paraphrased, and pure keyword ranking can misfire when common tokens (`output`, `command`, `windows`) match unrelated modules. Below is verbatim output from this repository comparing `rg`, `--mode keyword`, and `--mode hybrid` with local Ollama (`nomic-embed-text`):
+Exact string search misses paraphrased or cross-lingual intent, and pure keyword matching can rank unrelated files higher when generic words match comments. Below is verbatim output from this repository using local Ollama (`qwen3-embedding:0.6b`):
 
 ```text
 $ rg -n "strip null bytes from windows utf16 command output" src/
 (0 matches)
 
-$ locrag search "strip null bytes from windows utf16 command output" --mode keyword --compact --dir src --top 2
-
-=== locrag search (KEYWORD) for: 'strip null bytes from windows utf16 command output' ===
-
-[1] src/locrag/db.py:279-301 [CodebaseDatabase.load_all_chunks] (Score: 1.5000)
-   279 |     def load_all_chunks(self, include_embeddings: bool = True) -> tuple[list[dict], list[bytes] | None]:
-   280 |         cur = self.conn.cursor()
-   281 |         cols = "id, file_path, start_line, end_line, symbol, content" + (", embedding" if include_embeddings else "")
-
-[2] src/locrag/cli.py:1-28 (Score: 1.4800)
-     1 | # SPDX-License-Identifier: GPL-3.0-only
-     2 | # Copyright (C) 2026 bagas39
-     3 | """Command-line interface for locrag."""
-
 $ locrag search "strip null bytes from windows utf16 command output" --mode hybrid --compact --dir src --top 2
 
 === locrag search (HYBRID) for: 'strip null bytes from windows utf16 command output' ===
 
-[1] src/locrag/embeddings.py:41-66 [detect_wsl_distros] (RRF: 0.0159 | Vec: 0.559 | BM25: 0.949)
+[1] src/locrag/embeddings.py:41-66 [detect_wsl_distros] (RRF: 0.0155 | Vec: 0.440 | BM25: 0.899)
     41 | def detect_wsl_distros() -> list[str]:
     42 |     """List installed Windows Subsystem for Linux distributions cleanly (UTF-16LE safe)."""
     43 |     if os.name != "nt":
 
-[2] src/locrag/vectors.py:29-36 [unpack_vector] (RRF: 0.0156 | Vec: 0.531 | BM25: 0.924)
-    29 | def unpack_vector(blob: bytes | None) -> list[float]:
-    30 |     if not blob:
-    31 |         return []
+[2] src/locrag/vectors.py:45-53 [is_zero_blob] (RRF: 0.0142 | Vec: 0.371 | BM25: 0.772)
+    45 | def is_zero_blob(blob: bytes | None) -> bool:
+    46 |     if not blob:
+    47 |         return True
+
+# Cross-lingual query (Indonesian prompt -> English codebase):
+$ locrag search "hapus null byte dari output perintah utf16 windows" --mode hybrid --compact --dir src --top 2
+
+=== locrag search (HYBRID) for: 'hapus null byte dari output perintah utf16 windows' ===
+
+[1] src/locrag/embeddings.py:41-66 [detect_wsl_distros] (RRF: 0.0157 | Vec: 0.385 | BM25: 0.444)
+    41 | def detect_wsl_distros() -> list[str]:
+    42 |     """List installed Windows Subsystem for Linux distributions cleanly (UTF-16LE safe)."""
+    43 |     if os.name != "nt":
 ```
 
 If Ollama or LM Studio is offline, `locrag search` falls back automatically to zero-dependency SQLite FTS5 `--mode keyword` (`0` cloud tokens in both modes).
+
+## Beyond `grep`: What Local Embeddings Unlock (`dupes`, `similar`, `context`)
+
+Once your local chunk vectors sit in SQLite, `locrag` unlocks semantic workflows that exact text search and AST outlines cannot replicate, with zero extra Ollama calls:
+
+1. **Cross-File Duplicate Logic Detection (`locrag dupes` / `locrag similar`)**: Spots near-duplicate functions even when function names, parameters, and files are completely different:
+   ```text
+   # On this repo (21.4ms, 0 extra Ollama calls, $0.00 cloud):
+   [1] Similarity: 0.903 | src/locrag/benchmark.py:28-31 [count_tokens] <-> src/locrag/stats.py:26-29 [estimate_tokens]
+   [3] Similarity: 0.839 | src/locrag/config.py:161-172 [resolve_storage_dir] <-> src/locrag/hooks.py:40-47 [_storage_dir_for_workspace]
+
+   # On vitejs/vite core packages/vite/src (159.0ms, 2,646 chunks scanned, $0.00 cloud):
+   [5] Similarity: 0.978 | packages/vite/src/node/server/hmr.ts:908-967 [isNodeWithinCircularImports] <-> packages/vite/src/shared/bundledDevHmr.ts:232-291 [BundledDevHMRClient.isNodeWithinCircularImports]
+   ```
+2. **1-Shot Investigation Pack (`locrag context`)**: Combines top semantic matches, module symbol outlines, and cross-file callers in one call (actual output on `vitejs/vite`):
+   ```text
+   $ locrag context "propagate hot module reload updates to connected browser clients" --top 3
+   === locrag context (HYBRID) for: 'propagate hot module reload updates to connected browser clients' ===
+
+   ## 1. Top Matches
+   [1] packages/vite/src/node/server/hmr.ts:684-743 [updateModules] (RRF: 0.0162 | Vec: 0.680)
+   [2] packages/vite/src/node/server/hmr.ts:734-793 [updateModules] (RRF: 0.0158 | Vec: 0.670)
+   [3] packages/vite/src/node/server/hmr.ts:611-670 [handleHMRUpdate] (RRF: 0.0147 | Vec: 0.666)
+
+   ## 2. File Outlines (Matched Files)
+   - packages/vite/src/node/server/hmr.ts (1194 lines): L48 WsOptions, L58 HmrOptions, ... (+25 more)
+
+   ## 3. Cross-File Callers
+   - updateModules:
+     packages/vite/src/node/server/environment.ts:316 [DevEnvironment.reloadModule] | updateModules(this, module.file, [module], monotonicDateNow())
+     packages/vite/src/node/server/environment.ts:379 [DevEnvironment.invalidateModule] | updateModules(
+   - handleHMRUpdate:
+     packages/vite/src/node/server/index.ts:1011 [setupWatcherListeners] | await handleHMRUpdate(type, file, server)
+   ```
 
 ## Side-by-Side Workflow
 
 | Without `locrag` | With `locrag` |
 |:--|:--|
-| Agent reads 900-line `search.py` completely just to inspect `run_get` signature and lines. | `locrag outline src/locrag/search.py` returns the symbol map in ~25 lines. |
-| Agent re-reads whole files across 3 modules to trace callers of `ProjectConfig`. | `locrag refs ProjectConfig --dir src` lists every call site with its enclosing function/class. |
-| Agent dumps large files into context before making a 10-line edit. | `locrag get src/locrag/search.py --symbol run_get --raw` fetches only that function verbatim. |
+| Agent reads entire `search.py` module completely just to inspect `run_get` signature and lines. | `locrag outline src/locrag/search.py` or `locrag find run_get` returns exact ranges in seconds. |
+| Agent re-reads whole files across 3 modules to inspect related helpers and callers. | `locrag refs ProjectConfig --dir src` lists every call site with its enclosing owner. |
+| Agent fires 3 separate file reads for multiple functions in one file. | `locrag get src/locrag/vectors.py --symbols average_unit_vectors,pairwise_cosine_above --raw` fetches them in 1 batch call. |
 
 ```text
 $ locrag outline src/locrag/vectors.py
-=== src/locrag/vectors.py (117 lines) ===
+=== src/locrag/vectors.py (234 lines) ===
 L15-16  def has_numpy() -> bool
 L19-26  def pack_vector(vec: Sequence[float]) -> bytes
 L29-36  def unpack_vector(blob: bytes | None) -> list[float]
@@ -199,6 +229,8 @@ L39-42  def zero_vector(dim: int) -> list[float]
 L45-53  def is_zero_blob(blob: bytes | None) -> bool
 L56-79  def _cosine_pure_python(blobs: Sequence[bytes], query_vec: Sequence[float]) -> list[float]
 L82-117  def cosine_similarities(blobs: Sequence[bytes], query_vec: Sequence[float]) -> list[float]
+L120-155  def average_unit_vectors(blobs: Sequence[bytes]) -> list[float]
+L158-234  def pairwise_cosine_above(
 ```
 
 ## Track Your Own Savings (`locrag stats`)
@@ -235,12 +267,12 @@ Run `locrag setup` (or `npx locrag`) to probe your machine and pick the best mod
 
 | Environment | Provider Mode | Cloud Tokens Used | Notes |
 |---|---|---|---|
-| **macOS** (Apple Silicon / Intel) | `ollama` | 0 | Native Ollama at `127.0.0.1:11434` (`nomic-embed-text`) |
-| **Linux** | `ollama` | 0 | Native Ollama service |
+| **macOS** (Apple Silicon / Intel) | `ollama` | 0 | Native Ollama (`qwen3-embedding:0.6b` default + smart auto-detect) |
+| **Linux** | `ollama` | 0 | Native Ollama service (`bge-m3`, `embeddinggemma-2`, `nomic-embed-text` supported) |
 | **Windows (Native)** | `ollama` | 0 | Native Ollama for Windows |
 | **Windows (WSL2 GPU)** | `ollama-wsl` | 0 | Auto-detects installed WSL distros (no hardcoded distro) |
 | **LM Studio / llama.cpp / vLLM** | `openai-compat` | 0 (local) / optional | Any `/v1/embeddings` + `/v1/chat/completions` endpoint |
-| **Low-RAM / No Ollama** | `none` | 0 | Instant `scan`, `outline`, `get`, `refs`, and FTS5 `keyword` search |
+| **Low-RAM / No Ollama** | `none` | 0 | Instant `scan`, `map`, `find`, `outline`, `get`, `refs`, and FTS5 `keyword` search |
 
 ## Commands Overview
 
@@ -248,13 +280,16 @@ Run `locrag setup` (or `npx locrag`) to probe your machine and pick the best mod
 |---|---|---|
 | `locrag bench` | Measure raw reads vs `locrag` token savings on any repo | No |
 | `locrag scan` | ~15-line repository profile & language coverage | No |
-| `locrag index` | Incremental SQLite + FTS5 + embedding index | Optional (`--keyword-only`) |
+| `locrag index` | Smart 2-layer SQLite + FTS5 + lazy vector backfill (`--embed`, `--keyword-only`) | Optional |
+| `locrag context "<task>"` | 1-shot investigation pack (matches + outlines + callers) | Auto-falls back to keyword |
+| `locrag dupes` / `similar` | Cross-file near-duplicate code detector & similarity search (`$0.00`) | Uses stored SQLite vectors |
 | `locrag search "query"` | Hybrid RRF (`--mode hybrid`) or `--mode keyword` | Auto-falls back to keyword |
+| `locrag map` / `find` | 1-screen repository symbol map & global definition lookup | No |
 | `locrag outline <file>` | Classes, functions, sections, and line ranges | No |
-| `locrag get <file> --symbol <name>` | Exact function/slice retrieval (`--raw` for edits) | No |
+| `locrag get <file> --symbols a,b` | Single or batch function/slice retrieval (`--raw` for edits) | No |
 | `locrag refs <symbol>` | Cross-file call sites with enclosing owner symbol | No |
 | `locrag stats` | Local cumulative token-savings summary card | No |
-| `locrag status` | Provider, vector engine, and stale-file health | No |
+| `locrag status` | Provider, vector engine, pending vectors, and index health | No |
 | `locrag setup` | Reconfigure provider (`ollama`, `ollama-wsl`, `openai-compat`, `none`) | No |
 
 ## Opt-In Lifecycle Hooks
@@ -262,7 +297,7 @@ Run `locrag setup` (or `npx locrag`) to probe your machine and pick the best mod
 The installer (`npx locrag --hooks`) can wire lightweight fail-open hooks for **Claude Code** and **Antigravity**:
 
 - **`pre-read`**: Guides raw file reads on source files larger than 150 lines toward `locrag outline` / `locrag get` (allows small files, slices `<= 150` lines, and non-code files).
-- **`post-write`**: Spawns a debounced background worker (`locrag index --if-online`) after edits so your index stays fresh without blocking turns.
+- **`post-write`**: Spawns a debounced background worker (`locrag index --if-online`) after edits that always keeps Layer 1 (`symbols` + `FTS5`) updated in milliseconds and backfills Layer 2 vectors whenever your embedding server is already online.
 
 ## FAQ
 

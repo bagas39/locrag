@@ -71,6 +71,14 @@ test("node cli forwards bench, scan, and stats directly to bundled Python CLI", 
     const stats = runCli(["stats"], { LOCRAG_STATS_PATH: statsFile });
     assert.equal(stats.status, 0, stats.stderr);
     assert.match(stats.stdout, /locrag stats \(local savings\)/);
+
+    const mapRes = runCli(["map", "--path", projDir], { LOCRAG_NO_STATS: "1" });
+    assert.equal(mapRes.status, 0, mapRes.stderr);
+    assert.match(mapRes.stdout, /fn_0/);
+
+    const findRes = runCli(["find", "fn_0", "--path", projDir], { LOCRAG_NO_STATS: "1" });
+    assert.equal(findRes.status, 0, findRes.stderr);
+    assert.match(findRes.stdout, /service\.py/);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

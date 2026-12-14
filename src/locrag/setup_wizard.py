@@ -13,7 +13,7 @@ from .constants import (
     DEFAULT_OPENAI_EMBED_MODEL,
     DEFAULT_OPENAI_KEY_ENV,
 )
-from .embeddings import probe_environment
+from .embeddings import pick_best_embed_model, probe_environment
 
 
 def run_setup(
@@ -35,11 +35,16 @@ def run_setup(
 
     if not interactive or provider is not None:
         chosen_provider = provider or ("ollama" if probe["ollama_online"] else current.provider)
+        detected_model = (
+            pick_best_embed_model(probe["ollama_models"], current.embed_model or DEFAULT_OLLAMA_EMBED_MODEL)
+            if probe["ollama_online"]
+            else (current.embed_model or DEFAULT_OLLAMA_EMBED_MODEL)
+        )
         cfg = GlobalConfig(
             provider=chosen_provider,
             ollama_url=ollama_url or current.ollama_url,
             wsl_distro=wsl_distro if wsl_distro is not None else current.wsl_distro,
-            embed_model=embed_model or current.embed_model,
+            embed_model=embed_model or detected_model,
             llm_model=llm_model if llm_model is not None else current.llm_model,
             openai_base_url=openai_base_url or current.openai_base_url,
             openai_api_key_env=openai_api_key_env or current.openai_api_key_env,
@@ -90,7 +95,11 @@ def run_setup(
 
     chosen_ollama_url = current.ollama_url or DEFAULT_OLLAMA_URL
     chosen_wsl = current.wsl_distro
-    chosen_embed = current.embed_model or DEFAULT_OLLAMA_EMBED_MODEL
+    chosen_embed = (
+        pick_best_embed_model(probe["ollama_models"], current.embed_model or DEFAULT_OLLAMA_EMBED_MODEL)
+        if probe["ollama_online"]
+        else (current.embed_model or DEFAULT_OLLAMA_EMBED_MODEL)
+    )
     chosen_openai_url = current.openai_base_url or DEFAULT_OPENAI_BASE_URL
     chosen_openai_env = current.openai_api_key_env or DEFAULT_OPENAI_KEY_ENV
     chosen_openai_model = current.openai_embed_model or DEFAULT_OPENAI_EMBED_MODEL
