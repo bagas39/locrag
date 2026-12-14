@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="locrag banner">
+  <rect width="1200" height="320" fill="#0F1419" rx="12" />
+  <rect x="24" y="24" width="1152" height="272" fill="none" stroke="#1E293B" stroke-width="1.5" rx="8" />
+
+  <g transform="translate(740, 56)">
+    <rect x="0" y="0" width="396" height="208" rx="8" fill="#161D26" stroke="#273244" stroke-width="1.5" />
+    <rect x="0" y="0" width="396" height="34" rx="8" fill="#1C2530" />
+    <rect x="0" y="26" width="396" height="8" fill="#1C2530" />
+    <circle cx="20" cy="17" r="4.5" fill="#475569" />
+    <circle cx="36" cy="17" r="4.5" fill="#475569" />
+    <circle cx="52" cy="17" r="4.5" fill="#475569" />
+    <text x="72" y="21" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">locrag get service.py --symbol verify</text>
+
+    <rect x="20" y="52" width="140" height="7" rx="3" fill="#243040" />
+    <rect x="20" y="68" width="210" height="7" rx="3" fill="#243040" />
+    <rect x="20" y="84" width="110" height="7" rx="3" fill="#243040" />
+
+    <rect x="14" y="102" width="368" height="62" rx="5" fill="#0D2824" stroke="#2DD4BF" stroke-width="1.5" />
+    <rect x="26" y="116" width="180" height="8" rx="3" fill="#2DD4BF" />
+    <rect x="42" y="132" width="240" height="7" rx="3" fill="#5EEAD4" opacity="0.75" />
+    <rect x="42" y="146" width="150" height="7" rx="3" fill="#5EEAD4" opacity="0.75" />
+
+    <rect x="20" y="178" width="190" height="7" rx="3" fill="#243040" />
+    <rect x="20" y="192" width="125" height="7" rx="3" fill="#243040" />
+  </g>
+
+  <text x="68" y="128" fill="#F8FAFC" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5">locrag</text>
+  <rect x="286" y="92" width="118" height="28" rx="4" fill="#132A27" stroke="#2DD4BF" stroke-width="1" />
+  <text x="345" y="110" text-anchor="middle" fill="#2DD4BF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="600">GPL-3.0</text>
+
+  <text x="68" y="172" fill="#CBD5E1" font-family="ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="22" font-weight="500">Local Codebase RAG for AI Coding Agents</text>
+  <text x="68" y="210" fill="#94A3B8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15">Local embeddings (0 cloud tokens) + SQLite FTS5 + exact symbol slices</text>
+
+  <rect x="68" y="236" width="196" height="32" rx="6" fill="#161D26" stroke="#334155" stroke-width="1" />
+  <text x="84" y="257" fill="#F59E0B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">$ npx locrag</text>
+</svg>

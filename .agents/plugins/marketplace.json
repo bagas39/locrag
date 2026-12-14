@@ -1,0 +1,19 @@
+{
+  "name": "locrag",
+  "interface": {
+    "displayName": "locrag"
+  },
+  "plugins": [
+    {
+      "name": "locrag",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "Productivity"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+name: Bug Report
+description: Report a bug in locrag CLI, symbol extraction, search, MCP server, hooks, or installer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `locrag ...`
+        2. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, Node version, provider (ollama / ollama-wsl / openai-compat / none), and agent.
+      placeholder: "macOS 15 / Python 3.12 / Node 22 / Ollama / Claude Code"
+    validations:
+      required: true

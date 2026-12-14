@@ -1,0 +1,50 @@
+{
+  "name": "locrag",
+  "version": "1.0.0",
+  "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback.",
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "author": "bagas39",
+  "homepage": "https://github.com/bagas39/locrag",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bagas39/locrag.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bagas39/locrag/issues"
+  },
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "bin": {
+    "locrag": "./cli/index.mjs"
+  },
+  "files": [
+    "cli/",
+    "skills/",
+    "rules/",
+    "assets/",
+    "README.md",
+    "GUIDE.md",
+    "LICENSE",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
+    "!**/*.pyo"
+  ],
+  "scripts": {
+    "test": "node --test tests/test_node_installer.mjs",
+    "sync": "python scripts/sync_skill_bundle.py",
+    "check": "python scripts/check_repo.py"
+  },
+  "keywords": [
+    "rag",
+    "codebase",
+    "agent-skills",
+    "claude-code",
+    "antigravity",
+    "cursor",
+    "codex",
+    "mcp",
+    "ollama"
+  ]
+}

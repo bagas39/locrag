@@ -1,0 +1,15 @@
+{
+  "name": "locrag",
+  "description": "Local Codebase RAG for AI coding agents.",
+  "owner": {
+    "name": "bagas39"
+  },
+  "plugins": [
+    {
+      "name": "locrag",
+      "source": "./",
+      "version": "1.0.0",
+      "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback."
+    }
+  ]
+}

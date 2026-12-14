@@ -1,0 +1,19 @@
+name: Feature Request
+description: Suggest a new language rule, agent installer target, or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: Describe the workflow gap or language support needed.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: How should locrag handle this?
+    validations:
+      required: true

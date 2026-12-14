@@ -1,0 +1,13 @@
+**/__pycache__/
+**/*.py[cod]
+.locrag/
+.rag/
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+tests/
+bench/
+src/
+scripts/
+.github/

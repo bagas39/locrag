@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "locrag"
+version = "1.0.0"
+description = "Local Codebase RAG for AI coding agents. Zero required dependencies, optional local embeddings, exact symbol retrieval, and stdio MCP server."
+readme = "README.md"
+license = { text = "GPL-3.0-only" }
+requires-python = ">=3.10"
+authors = [
+  { name = "bagas39" },
+]
+keywords = [
+  "rag",
+  "codebase",
+  "ai-agents",
+  "claude-code",
+  "cursor",
+  "mcp",
+  "ollama",
+  "sqlite",
+  "token-efficiency",
+]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = []
+
+[project.optional-dependencies]
+fast = ["numpy>=1.24"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+locrag = "locrag.cli:main"
+locrag-mcp = "locrag.mcp_server:main"
+locrag-hook = "locrag.hooks:main"
+
+[project.urls]
+Homepage = "https://github.com/bagas39/locrag"
+Repository = "https://github.com/bagas39/locrag"
+Issues = "https://github.com/bagas39/locrag/issues"
+Security = "https://github.com/bagas39/locrag/security/advisories/new"
+
+[tool.setuptools.packages.find]
+where = ["src"]

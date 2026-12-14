@@ -1,0 +1,16 @@
+{
+  "name": "locrag",
+  "displayName": "locrag",
+  "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback.",
+  "version": "1.0.0",
+  "author": {
+    "name": "bagas39"
+  },
+  "homepage": "https://github.com/bagas39/locrag",
+  "repository": "https://github.com/bagas39/locrag",
+  "license": "GPL-3.0-only",
+  "keywords": ["rag", "codebase", "token-efficiency", "agent-skills", "mcp", "ollama"],
+  "category": "productivity",
+  "skills": "./skills/",
+  "rules": "./rules/"
+}
