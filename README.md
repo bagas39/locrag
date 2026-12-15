@@ -25,6 +25,12 @@
 
 **locrag** is a local codebase RAG engine, agent skill, CLI, and optional stdio MCP server for AI coding agents. It keeps indexing and retrieval on your own machine with local embeddings (0 cloud tokens) and falls back automatically to zero-dependency SQLite FTS5 keyword search, symbol outlines, exact function slices, and cross-file references on low-RAM laptops or without Ollama.
 
+## Live Demo
+
+https://github.com/user-attachments/assets/d7434c75-0ca2-4607-9efd-72d1865626ef
+
+
+
 ## Before and After: Token Benchmark
 
 <p align="center">
