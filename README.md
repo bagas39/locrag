@@ -12,7 +12,7 @@
 
 `npx locrag` · `npx locrag bench`
 
-[Try in 3s](#try-in-3-seconds--install) · [Benchmark](#before-and-after-token-benchmark) · [Compare](#how-locrag-compares) · [Guide](GUIDE.md) · [Roadmap](ROADMAP.md) · [FAQ](#faq)
+[Demo](#live-demo) · [Try in 3s](#try-in-3-seconds--install) · [Benchmark](#before-and-after-token-benchmark) · [Compare](#how-locrag-compares) · [Guide](GUIDE.md) · [Roadmap](ROADMAP.md) · [FAQ](#faq)
 
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-0F766E?style=flat-square)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
@@ -27,9 +27,9 @@
 
 ## Live Demo
 
+Running `locrag bench`, hybrid semantic `search`, and cross-file `dupes` locally on [`vitejs/vite`](https://github.com/vitejs/vite) ($0.00 cloud cost):
+
 https://github.com/user-attachments/assets/d7434c75-0ca2-4607-9efd-72d1865626ef
-
-
 
 ## Before and After: Token Benchmark
 
