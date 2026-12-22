@@ -18,6 +18,7 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](pyproject.toml)
 [![Node.js 20.12+](https://img.shields.io/badge/Node.js-20.12%2B-339933?style=flat-square&logo=nodedotjs&logoColor=white)](package.json)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-zero%20required-1E293B?style=flat-square)](pyproject.toml)
+[![locrag MCP server](https://glama.ai/mcp/servers/bagas39/locrag/badges/score.svg)](https://glama.ai/mcp/servers/bagas39/locrag)
 
 </div>
 
