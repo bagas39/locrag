@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,6 +26,7 @@ jobs:
           node-version: "20"
 
       - name: Verify tag matches package versions
+        if: github.ref_type == 'tag'
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
           PKG_VER=$(node -p "require('./package.json').version")
@@ -49,6 +51,7 @@ jobs:
           npm pack --pack-destination dist
 
       - name: Create GitHub Release
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
@@ -98,7 +101,7 @@ jobs:
           path: dist
 
       - name: Publish to PyPI via Trusted Publishing
-        uses: pypa/publish-action@v1.12.4
+        uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist/
           skip-existing: true
