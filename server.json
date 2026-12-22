@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.bagas39/locrag",
+  "title": "locrag",
+  "description": "Local codebase RAG MCP server: symbol outlines, exact slices, FTS5 search, and Ollama embeddings.",
+  "version": "1.0.0",
+  "websiteUrl": "https://github.com/bagas39/locrag#try-in-3-seconds--install",
+  "repository": {
+    "url": "https://github.com/bagas39/locrag",
+    "source": "github"
+  }
+}
