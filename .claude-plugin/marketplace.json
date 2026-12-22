@@ -8,7 +8,7 @@
     {
       "name": "locrag",
       "source": "./",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback."
     }
   ]

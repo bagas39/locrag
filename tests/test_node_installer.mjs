@@ -25,9 +25,10 @@ test("cli --help, --version, and --dry-run", () => {
   assert.match(help.stdout, /Local Codebase RAG installer & CLI/);
   assert.match(help.stdout, /npx locrag bench/);
 
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
   const ver = runCli(["--version"]);
   assert.equal(ver.status, 0);
-  assert.match(ver.stdout, /^locrag 1\.0\.0/);
+  assert.equal(ver.stdout.trim(), `locrag ${pkg.version}`);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "locrag-dry-"));
   try {

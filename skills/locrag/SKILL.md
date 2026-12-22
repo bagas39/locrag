@@ -1,10 +1,6 @@
 ---
 name: locrag
-description: >-
-  MUST use before reading large source files (>150 lines), investigating unfamiliar codebases,
-  auditing semantic duplicate logic, or tracing cross-file references. Routes natural-language
-  discovery and duplication checks through local embeddings (context, dupes, similar, search)
-  and targeted code reads/edits through instant 0-Ollama tools (find, map, outline, get, refs).
+description: "MUST use before reading large source files (>150 lines), investigating unfamiliar codebases, auditing semantic duplicate logic, or tracing cross-file references. Routes natural-language discovery and duplication checks through local embeddings (context, dupes, similar, search) and targeted code reads/edits through instant 0-Ollama tools (find, map, outline, get, refs)."
 ---
 
 # locrag: Local Codebase RAG

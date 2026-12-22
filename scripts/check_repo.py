@@ -107,6 +107,23 @@ def main() -> int:
     if mkt.get("plugins", [{}])[0].get("version") != version:
         errors.append(".claude-plugin/marketplace.json plugin version mismatch")
 
+    srv_path = REPO_ROOT / "server.json"
+    if not srv_path.is_file():
+        errors.append("Missing required file: server.json")
+    else:
+        srv = json.loads(srv_path.read_text(encoding="utf-8"))
+        srv_name = srv.get("name", "")
+        if srv.get("version") != version:
+            errors.append(f"server.json version ({srv.get('version')}) != {version}")
+        if pkg.get("mcpName") != srv_name:
+            errors.append(f"package.json mcpName ({pkg.get('mcpName')}) != server.json name ({srv_name})")
+        for idx, pkg_entry in enumerate(srv.get("packages", [])):
+            if pkg_entry.get("version") != version:
+                errors.append(f"server.json packages[{idx}] version ({pkg_entry.get('version')}) != {version}")
+        readme_text = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        if f"<!-- mcp-name: {srv_name} -->" not in readme_text:
+            errors.append(f"README.md missing PyPI ownership comment <!-- mcp-name: {srv_name} -->")
+
     # 3. SPDX GPL headers on all source & CLI files
     for py_file in sorted((REPO_ROOT / "src" / "locrag").glob("*.py")):
         head = py_file.read_text(encoding="utf-8", errors="replace")[:300]

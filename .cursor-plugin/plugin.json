@@ -2,7 +2,7 @@
   "name": "locrag",
   "displayName": "locrag",
   "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": {
     "name": "bagas39"
   },

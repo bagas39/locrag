@@ -1,6 +1,7 @@
 {
   "name": "locrag",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "mcpName": "io.github.bagas39/locrag",
   "description": "Local Codebase RAG for AI coding agents. Zero cloud tokens for indexing and retrieval, with zero-dependency symbol fallback.",
   "type": "module",
   "license": "GPL-3.0-only",

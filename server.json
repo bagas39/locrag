@@ -3,10 +3,44 @@
   "name": "io.github.bagas39/locrag",
   "title": "locrag",
   "description": "Local codebase RAG MCP server: symbol outlines, exact slices, FTS5 search, and Ollama embeddings.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://github.com/bagas39/locrag#try-in-3-seconds--install",
   "repository": {
     "url": "https://github.com/bagas39/locrag",
     "source": "github"
-  }
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "locrag",
+      "version": "1.0.1",
+      "runtimeHint": "npx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the stdio MCP server"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    },
+    {
+      "registryType": "pypi",
+      "identifier": "locrag",
+      "version": "1.0.1",
+      "runtimeHint": "uvx",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "description": "Start the stdio MCP server"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
 }

@@ -4,11 +4,11 @@
 
   <rect x="44" y="42" width="540" height="276" rx="8" fill="#161D26" stroke="#334155" stroke-width="1.5" />
   <text x="68" y="76" fill="#94A3B8" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="0.5">WITHOUT LOCRAG (RAW READS)</text>
-  <text x="68" y="114" fill="#F87171" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">56,797 tokens</text>
+  <text x="68" y="114" fill="#F87171" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">66,213 tokens</text>
 
   <text x="68" y="152" fill="#CBD5E1" font-family="ui-monospace, monospace" font-size="13">1. Repo scan</text>
-  <rect x="198" y="141" width="66" height="12" rx="3" fill="#EF4444" opacity="0.75" />
-  <text x="272" y="152" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="12">5,464</text>
+  <rect x="198" y="141" width="68" height="12" rx="3" fill="#EF4444" opacity="0.75" />
+  <text x="274" y="152" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="12">5,672</text>
 
   <text x="68" y="184" fill="#CBD5E1" font-family="ui-monospace, monospace" font-size="13">2. Map module</text>
   <rect x="198" y="173" width="119" height="12" rx="3" fill="#EF4444" opacity="0.8" />
@@ -23,19 +23,19 @@
   <text x="526" y="248" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="12">26,678</text>
 
   <text x="68" y="280" fill="#CBD5E1" font-family="ui-monospace, monospace" font-size="13">5. Locate code</text>
-  <rect x="198" y="269" width="58" height="12" rx="3" fill="#EF4444" opacity="0.75" />
-  <text x="264" y="280" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="12">4,807</text>
+  <rect x="198" y="269" width="168" height="12" rx="3" fill="#EF4444" opacity="0.75" />
+  <text x="374" y="280" fill="#94A3B8" font-family="ui-monospace, monospace" font-size="12">14,015</text>
 
   <rect x="616" y="42" width="540" height="276" rx="8" fill="#0D201E" stroke="#2DD4BF" stroke-width="1.5" />
   <text x="640" y="76" fill="#5EEAD4" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" letter-spacing="0.5">WITH LOCRAG</text>
   <rect x="1008" y="56" width="124" height="28" rx="4" fill="#133832" stroke="#2DD4BF" stroke-width="1" />
-  <text x="1070" y="75" text-anchor="middle" fill="#2DD4BF" font-family="ui-monospace, monospace" font-size="13" font-weight="700">97.2% SAVED</text>
-  <text x="640" y="114" fill="#2DD4BF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">1,586 tokens</text>
+  <text x="1070" y="75" text-anchor="middle" fill="#2DD4BF" font-family="ui-monospace, monospace" font-size="13" font-weight="700">97.6% SAVED</text>
+  <text x="640" y="114" fill="#2DD4BF" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="34" font-weight="700">1,593 tokens</text>
   <text x="920" y="112" fill="#F59E0B" font-family="ui-monospace, monospace" font-size="14" font-weight="600">$0.00 cloud</text>
 
   <text x="640" y="152" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="13">1. locrag scan</text>
   <rect x="786" y="141" width="6" height="12" rx="2" fill="#2DD4BF" />
-  <text x="800" y="152" fill="#5EEAD4" font-family="ui-monospace, monospace" font-size="12">228 (95.8% saved)</text>
+  <text x="800" y="152" fill="#5EEAD4" font-family="ui-monospace, monospace" font-size="12">234 (95.9% saved)</text>
 
   <text x="640" y="184" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="13">2. locrag outline</text>
   <rect x="786" y="173" width="7" height="12" rx="2" fill="#2DD4BF" />
@@ -51,5 +51,5 @@
 
   <text x="640" y="280" fill="#E2E8F0" font-family="ui-monospace, monospace" font-size="13">5. locrag search</text>
   <rect x="786" y="269" width="7" height="12" rx="2" fill="#2DD4BF" />
-  <text x="801" y="280" fill="#5EEAD4" font-family="ui-monospace, monospace" font-size="12">303 (93.7% saved)</text>
+  <text x="801" y="280" fill="#5EEAD4" font-family="ui-monospace, monospace" font-size="12">304 (97.8% saved)</text>
 </svg>

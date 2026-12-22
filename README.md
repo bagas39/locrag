@@ -1,8 +1,8 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/locrag-banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/locrag-banner-light.svg">
-    <img src="assets/locrag-banner-light.svg" alt="locrag" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-banner-light.svg">
+    <img src="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-banner-light.svg" alt="locrag" width="100%" />
   </picture>
 </p>
 
@@ -36,25 +36,25 @@ https://github.com/user-attachments/assets/d7434c75-0ca2-4607-9efd-72d1865626ef
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/locrag-compare-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/locrag-compare-light.svg">
-    <img src="assets/locrag-compare-light.svg" alt="locrag token benchmark before and after" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-compare-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-compare-light.svg">
+    <img src="https://raw.githubusercontent.com/bagas39/locrag/main/assets/locrag-compare-light.svg" alt="locrag token benchmark before and after" width="100%" />
   </picture>
 </p>
 
 Measured directly on this repository by `locrag bench` (`bench/benchmark.py`):
 
 <!-- BENCHMARK_TABLE_START -->
-Benchmark target: `locrag` (59 source files) | Estimator: `ceil(chars / 4) approx`
+Benchmark target: `locrag` (61 source files) | Estimator: `ceil(chars / 4) approx`
 
 | Task | Raw File Reads | With `locrag` | Tokens Before | Tokens After | Saved |
 |---|---|---|---:|---:|---:|
-| 1. Repo orientation | File tree + root manifests | `locrag scan` | 5,464 | 228 | 95.8% |
+| 1. Repo orientation | File tree + root manifests | `locrag scan` | 5,672 | 234 | 95.9% |
 | 2. Map large module (search.py) | Full `read_file` | `locrag outline` | 9,924 | 268 | 97.3% |
 | 3. Fetch `run_index` before edit | Full `read_file` | `locrag get --symbol --raw` | 9,924 | 202 | 98.0% |
 | 4. Trace callers (`ProjectConfig`) | Read all 5 matching files | `locrag refs ProjectConfig --dir src` | 26,678 | 585 | 97.8% |
-| 5. Locate implementation (`search --compact`) | Read top 2 candidate files | `locrag search --compact --dir src` | 4,807 | 303 | 93.7% |
-| **Total across workflow** | - | - | **56,797** | **1,586** | **97.2%** |
+| 5. Locate implementation (`search --compact`) | Read top 3 candidate files | `locrag search --compact --dir src` | 14,015 | 304 | 97.8% |
+| **Total across workflow** | - | - | **66,213** | **1,593** | **97.6%** |
 <!-- BENCHMARK_TABLE_END -->
 
 ### Real-World Open-Source Benchmarks
@@ -314,3 +314,5 @@ No. `bench`, `scan`, `outline`, `get`, `refs`, and `search --mode keyword` run u
 ## License
 
 `GPL-3.0-only` (see [LICENSE](LICENSE)). Copyright (C) 2026 `bagas39`.
+
+<!-- mcp-name: io.github.bagas39/locrag -->
