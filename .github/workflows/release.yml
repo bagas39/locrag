@@ -84,7 +84,7 @@ jobs:
           node-version: "24"
 
       - name: Publish to npm via Trusted Publishing
-        run: npm publish dist/*.tgz --provenance --access public
+        run: npm publish ./dist/*.tgz --provenance --access public
 
   publish-pypi:
     needs: verify-and-build
